@@ -107,23 +107,39 @@ export default async function AboutPage() {
       </section>
 
       {about.stats.length > 0 && (
-        <section className="border-b border-border bg-background">
-          <div className="container grid grid-cols-2 px-4 py-7 md:grid-cols-4 md:py-9">
-            {about.stats.map((stat, i) => (
-              <div
-                key={`${stat.label}-${i}`}
-                className={`px-4 py-2 text-center ${
-                  i > 0 ? "md:border-l md:border-border" : ""
-                } ${i % 2 === 1 ? "border-l border-border" : ""}`}
-              >
-                <p className="text-3xl font-extrabold tracking-tight text-primary sm:text-4xl">
-                  {stat.value}
+        <section className="bg-[#10291b] py-12 text-white md:py-14">
+          <div className="container px-4">
+            <div className="mb-8 flex items-end justify-between gap-6">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-secondary">
+                  L’établissement
                 </p>
-                <p className="mt-2 text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-muted-foreground sm:text-xs">
-                  {stat.label}
-                </p>
+                <h2 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
+                  Le CSM en quelques chiffres
+                </h2>
               </div>
-            ))}
+              <span
+                aria-hidden="true"
+                className="hidden h-px flex-1 bg-white/20 sm:block"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-y-7 md:grid-cols-4">
+              {about.stats.map((stat, i) => (
+                <div
+                  key={`${stat.label}-${i}`}
+                  className={`px-4 ${
+                    i % 2 === 1 ? "border-l border-white/20" : ""
+                  } ${i > 0 ? "md:border-l md:border-white/20" : ""}`}
+                >
+                  <p className="text-3xl font-extrabold tracking-tight text-secondary sm:text-4xl">
+                    {stat.value}
+                  </p>
+                  <p className="mt-2 text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-white/75 sm:text-xs">
+                    {stat.label}
+                  </p>
+                </div>
+              ))}
+            </div>
           </div>
         </section>
       )}
@@ -153,22 +169,23 @@ export default async function AboutPage() {
           <div className="container px-4">
             <SectionHeading
               eyebrow="Nos valeurs"
-              title="Ce qui nous guide"
-              center
+              title="Apprendre, grandir, réussir"
             />
-            <div className="mx-auto mt-12 grid max-w-6xl gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {about.values.map((value, i) => (
                 <article
                   key={`${value.title}-${i}`}
-                  className="border-t-2 border-primary/30 pt-5"
+                  className="flex min-h-52 flex-col border border-border border-t-2 border-t-primary bg-background p-6 sm:p-7"
                 >
-                  <span className="flex h-11 w-11 items-center justify-center bg-primary text-white">
-                    <AboutIcon name={value.icon} className="h-6 w-6" />
-                  </span>
-                  <h3 className="mt-5 text-xl font-bold tracking-tight text-foreground">
-                    {value.title}
-                  </h3>
-                  <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
+                  <div className="flex items-start justify-between gap-4">
+                    <h3 className="text-xl font-bold tracking-tight text-foreground">
+                      {value.title}
+                    </h3>
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center bg-primary/10 text-primary">
+                      <AboutIcon name={value.icon} className="h-5 w-5" />
+                    </span>
+                  </div>
+                  <p className="mt-5 max-w-sm text-sm leading-relaxed text-muted-foreground">
                     {value.description}
                   </p>
                 </article>
