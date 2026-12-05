@@ -25,7 +25,7 @@ function SectionHeading(
     <div className={props.center ? "text-center" : undefined}>
       {props.eyebrow && (
         <p
-          className={`text-xs font-semibold uppercase tracking-widest ${
+          className={`text-xs font-bold uppercase tracking-[0.18em] ${
             props.light ? "text-white/80" : "text-primary"
           }`}
         >
@@ -33,10 +33,10 @@ function SectionHeading(
         </p>
       )}
       <span
-        className={`mt-2 block h-0.5 w-10 bg-secondary ${props.center ? "mx-auto" : ""}`}
+        className={`mt-3 block h-1 w-12 bg-secondary ${props.center ? "mx-auto" : ""}`}
       />
       <h2
-        className={`mt-3 text-2xl font-bold sm:text-3xl ${
+        className={`mt-4 text-3xl font-bold tracking-tight sm:text-4xl ${
           props.light ? "text-white" : "text-foreground"
         }`}
       >
@@ -53,55 +53,73 @@ export default async function AboutPage() {
 
   return (
     <main className="min-h-screen bg-background">
-      {/* Hero */}
-      <section className="relative isolate overflow-hidden">
-        <div className="absolute inset-0 -z-10">
-          <img
-            src={hero.image || "/bg.png"}
-            alt=""
-            className="h-full w-full object-cover"
-          />
-          <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/55 to-black/35" />
-        </div>
-        <div className="container flex min-h-105 flex-col items-center justify-center px-4 py-20 text-center text-white md:min-h-130">
-          {hero.eyebrow && (
-            <span className="rounded-full border border-white/40 bg-white/10 px-4 py-1 text-xs font-semibold uppercase tracking-widest backdrop-blur">
-              {hero.eyebrow}
-            </span>
-          )}
-          <h1 className="mt-5 max-w-3xl text-3xl font-extrabold uppercase leading-tight sm:text-4xl md:text-5xl">
-            {hero.title}
-          </h1>
-          {hero.subtitle && (
-            <p className="mt-4 max-w-2xl text-sm text-white/90 sm:text-base">
-              {hero.subtitle}
-            </p>
-          )}
-          {hero.ctaLabel && hero.ctaHref && (
-            <Link
-              href={hero.ctaHref}
-              className="mt-7 inline-flex items-center gap-2 rounded-full bg-secondary px-6 py-3 text-sm font-semibold text-secondary-foreground transition-opacity hover:opacity-90"
-            >
-              {hero.ctaLabel}
-              <ArrowUpRight className="h-4 w-4" />
-            </Link>
-          )}
+      <section className="relative isolate overflow-hidden bg-[#10291b] text-white">
+        <div
+          aria-hidden="true"
+          className="absolute -right-32 -top-40 -z-10 h-120 w-120 rounded-full border border-white/10"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute -right-16 -top-24 -z-10 h-88 w-88 rounded-full border border-secondary/30"
+        />
+        <div className="container grid min-h-[34rem] items-center gap-10 px-4 py-14 md:py-20 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16">
+          <div className="max-w-2xl">
+            {hero.eyebrow && (
+              <p className="flex items-center gap-3 text-xs font-bold uppercase tracking-[0.2em] text-secondary">
+                <span className="h-px w-8 bg-secondary" aria-hidden="true" />
+                {hero.eyebrow}
+              </p>
+            )}
+            <h1 className="mt-6 text-4xl font-extrabold leading-[1.06] tracking-tight sm:text-5xl lg:text-6xl">
+              {hero.title}
+            </h1>
+            {hero.subtitle && (
+              <p className="mt-6 max-w-xl text-base leading-relaxed text-white/75 sm:text-lg">
+                {hero.subtitle}
+              </p>
+            )}
+            {hero.ctaLabel && hero.ctaHref && (
+              <Link
+                href={hero.ctaHref}
+                className="mt-8 inline-flex min-h-12 items-center gap-3 bg-secondary px-6 py-3 text-sm font-bold text-secondary-foreground transition-colors hover:bg-amber-400 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+              >
+                {hero.ctaLabel}
+                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            )}
+          </div>
+          <div className="relative">
+            <div className="absolute -bottom-3 -left-3 h-24 w-24 border-b-4 border-l-4 border-secondary sm:-bottom-4 sm:-left-4 sm:h-32 sm:w-32" />
+            <div className="relative aspect-[4/3] overflow-hidden border border-white/15 bg-white/5">
+              <img
+                src={hero.image || "/bg.png"}
+                alt=""
+                className="h-full w-full object-cover"
+              />
+              <div className="absolute inset-0 bg-linear-to-t from-[#10291b]/65 via-transparent to-transparent" />
+              <p className="absolute bottom-5 left-5 text-xs font-bold uppercase tracking-[0.2em] text-white/90">
+                CSM Niangon <span className="mx-2 text-secondary">/</span>{" "}
+                Abidjan
+              </p>
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* Chiffres clés */}
       {about.stats.length > 0 && (
-        <section className="bg-primary text-white">
-          <div className="container grid grid-cols-2 gap-y-6 px-4 py-8 md:grid-cols-4">
+        <section className="border-b border-border bg-background">
+          <div className="container grid grid-cols-2 px-4 py-7 md:grid-cols-4 md:py-9">
             {about.stats.map((stat, i) => (
               <div
                 key={`${stat.label}-${i}`}
-                className="text-center md:border-l md:border-white/25 md:first:border-l-0"
+                className={`px-4 py-2 text-center ${
+                  i > 0 ? "md:border-l md:border-border" : ""
+                } ${i % 2 === 1 ? "border-l border-border" : ""}`}
               >
-                <p className="text-3xl font-extrabold sm:text-4xl">
+                <p className="text-3xl font-extrabold tracking-tight text-primary sm:text-4xl">
                   {stat.value}
                 </p>
-                <p className="mt-1 text-xs uppercase tracking-wide text-white/85 sm:text-sm">
+                <p className="mt-2 text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-muted-foreground sm:text-xs">
                   {stat.label}
                 </p>
               </div>
@@ -110,53 +128,47 @@ export default async function AboutPage() {
         </section>
       )}
 
-      {/* Présentation */}
-      <section className="container grid items-center gap-10 px-4 py-14 md:grid-cols-2 md:py-20">
-        <div>
+      <section className="container grid items-center gap-10 px-4 py-16 md:py-24 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
+        <div className="max-w-xl">
           <SectionHeading
             eyebrow={presentation.eyebrow}
             title={presentation.title}
           />
-          <div className="mt-6">{renderPostContent(presentation.body)}</div>
+          <div className="mt-7">{renderPostContent(presentation.body)}</div>
         </div>
         {presentation.image && (
-          <div className="overflow-hidden rounded-4xl border-4 border-primary/70 shadow-lg">
+          <div className="relative pl-3 pt-3 sm:pl-5 sm:pt-5">
+            <div className="absolute inset-0 border border-primary/25" />
             <img
               src={presentation.image}
               alt={presentation.title}
-              className="aspect-4/3 w-full object-cover"
+              className="relative aspect-[5/4] w-full object-cover"
             />
           </div>
         )}
       </section>
 
-      {/* Valeurs */}
       {about.values.length > 0 && (
-        <section className="relative isolate overflow-hidden bg-primary/95 py-16">
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_20%_20%,rgba(255,255,255,0.15),transparent_45%),radial-gradient(circle_at_80%_80%,rgba(0,0,0,0.25),transparent_50%)]"
-          />
+        <section className="border-y border-border bg-muted/40 py-16 md:py-20">
           <div className="container px-4">
             <SectionHeading
               eyebrow="Nos valeurs"
-              title="Ce qui nous caractérise"
-              light
+              title="Ce qui nous guide"
               center
             />
-            <div className="mx-auto mt-10 grid max-w-5xl gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mx-auto mt-12 grid max-w-6xl gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
               {about.values.map((value, i) => (
                 <article
                   key={`${value.title}-${i}`}
-                  className="rounded-3xl bg-background p-6 text-center shadow-xl"
+                  className="border-t-2 border-primary/30 pt-5"
                 >
-                  <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border-2 border-primary text-primary">
+                  <span className="flex h-11 w-11 items-center justify-center bg-primary text-white">
                     <AboutIcon name={value.icon} className="h-6 w-6" />
                   </span>
-                  <h3 className="mt-4 text-lg font-bold text-primary">
+                  <h3 className="mt-5 text-xl font-bold tracking-tight text-foreground">
                     {value.title}
                   </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                  <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
                     {value.description}
                   </p>
                 </article>
@@ -166,19 +178,18 @@ export default async function AboutPage() {
         </section>
       )}
 
-      {/* Mot du directeur */}
       {hasDirector && (
-        <section className="container px-4 py-14 md:py-20">
-          <div className="grid overflow-hidden rounded-3xl border border-border bg-muted/40 md:grid-cols-[320px_1fr]">
-            <div className="relative bg-muted">
+        <section className="container px-4 py-16 md:py-24">
+          <div className="grid overflow-hidden bg-[#10291b] text-white md:grid-cols-[0.8fr_1.2fr]">
+            <div className="relative min-h-64 bg-white/5">
               {director.photo ? (
                 <img
                   src={director.photo}
                   alt={director.name}
-                  className="h-full max-h-105 w-full object-cover md:max-h-none"
+                  className="absolute inset-0 h-full w-full object-cover"
                 />
               ) : (
-                <div className="flex h-64 items-center justify-center md:h-full">
+                <div className="flex h-full min-h-64 items-center justify-center">
                   <Avatar
                     nom={director.name}
                     prenom=""
@@ -190,37 +201,41 @@ export default async function AboutPage() {
                 </div>
               )}
             </div>
-            <div className="p-6 sm:p-10">
-              <Quote className="h-8 w-8 text-secondary" aria-hidden="true" />
-              <p className="mt-2 text-xs font-semibold uppercase tracking-widest text-primary">
+            <div className="flex flex-col justify-center p-7 sm:p-10 lg:p-14">
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-secondary">
                 Le mot du directeur
               </p>
-              <div className="mt-4">{renderPostContent(director.message)}</div>
-              <p className="mt-6 font-bold text-foreground">{director.name}</p>
-              <p className="text-sm text-muted-foreground">{director.role}</p>
+              <Quote
+                className="mt-6 h-8 w-8 text-secondary"
+                aria-hidden="true"
+              />
+              <div className="mt-3 [&_p]:text-base [&_p]:leading-relaxed [&_p]:text-white/85 [&_strong]:text-white">
+                {renderPostContent(director.message)}
+              </div>
+              <p className="mt-7 font-bold text-white">{director.name}</p>
+              <p className="mt-1 text-sm text-white/60">{director.role}</p>
             </div>
           </div>
         </section>
       )}
 
-      {/* Équipe */}
       {about.team.length > 0 && (
-        <section className="border-y border-border bg-muted/40 py-14">
+        <section className="border-y border-border py-16 md:py-20">
           <div className="container px-4">
             <SectionHeading
               eyebrow="Notre équipe"
-              title="Responsables d'établissement"
+              title="Les visages de l’établissement"
               center
             />
-            <ul className="mt-10 grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-6">
+            <ul className="mt-12 grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-6">
               {about.team.map((member, i) => (
                 <li key={`${member.name}-${i}`} className="text-center">
-                  <div className="mx-auto h-24 w-24 overflow-hidden rounded-full ring-2 ring-primary/30">
+                  <div className="mx-auto h-24 w-24 overflow-hidden rounded-full border-2 border-secondary p-1">
                     {member.photo ? (
                       <img
                         src={member.photo}
                         alt={member.name}
-                        className="h-full w-full object-cover"
+                        className="h-full w-full rounded-full object-cover"
                       />
                     ) : (
                       <Avatar
@@ -228,12 +243,12 @@ export default async function AboutPage() {
                         prenom=""
                         username={member.name || "?"}
                         avatar={null}
-                        className="h-24 w-24"
+                        className="h-full w-full rounded-full"
                         textClassName="text-2xl"
                       />
                     )}
                   </div>
-                  <p className="mt-3 text-sm font-semibold text-foreground">
+                  <p className="mt-4 text-sm font-bold text-foreground">
                     {member.name}
                   </p>
                   <p className="text-xs text-muted-foreground">{member.role}</p>
@@ -244,20 +259,16 @@ export default async function AboutPage() {
         </section>
       )}
 
-      {/* Partenaires */}
       {about.partners.length > 0 && (
-        <section className="container px-4 py-14">
-          <SectionHeading
-            eyebrow="Nos partenaires"
-            title="Ils nous font confiance"
-          />
-          <ul className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+        <section className="container px-4 py-16 md:py-20">
+          <SectionHeading eyebrow="Nos partenaires" title="À nos côtés" />
+          <ul className="mt-10 grid grid-cols-2 gap-0 border-l border-t border-border sm:grid-cols-3 lg:grid-cols-4">
             {about.partners.map((partner, i) => {
               const inner = partner.logo ? (
                 <img
                   src={partner.logo}
                   alt={partner.name}
-                  className="max-h-16 w-auto object-contain"
+                  className="max-h-14 w-auto object-contain"
                 />
               ) : (
                 <span className="text-sm font-semibold text-foreground">
@@ -271,12 +282,12 @@ export default async function AboutPage() {
                       href={partner.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex h-28 items-center justify-center rounded-2xl border border-border bg-background p-4 transition-colors hover:border-primary/40"
+                      className="flex h-28 items-center justify-center border-b border-r border-border p-4 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-primary"
                     >
                       {inner}
                     </a>
                   ) : (
-                    <div className="flex h-28 items-center justify-center rounded-2xl border border-border bg-background p-4">
+                    <div className="flex h-28 items-center justify-center border-b border-r border-border p-4">
                       {inner}
                     </div>
                   )}
@@ -287,27 +298,27 @@ export default async function AboutPage() {
         </section>
       )}
 
-      {/* Contact & horaires */}
-      <section
-        id="contact"
-        className="border-t border-border bg-muted/40 py-14"
-      >
-        <div className="container grid gap-6 px-4 md:grid-cols-2">
-          <div className="rounded-3xl border border-border bg-background p-6">
-            <SectionHeading title="Nous joindre" />
-            <ul className="mt-6 space-y-4 text-sm">
+      <section id="contact" className="bg-[#10291b] py-16 text-white md:py-20">
+        <div className="container grid gap-12 px-4 md:grid-cols-2 md:gap-16">
+          <div>
+            <SectionHeading
+              eyebrow="Le CSM Niangon"
+              title="Rencontrons-nous"
+              light
+            />
+            <ul className="mt-8 space-y-5 text-sm">
               {contact.address && (
                 <li className="flex items-start gap-3">
-                  <MapPin className="mt-0.5 h-5 w-5 text-primary" />
-                  <span className="text-foreground">{contact.address}</span>
+                  <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-secondary" />
+                  <span className="text-white/85">{contact.address}</span>
                 </li>
               )}
               {contact.phone && (
                 <li className="flex items-center gap-3">
-                  <Phone className="h-5 w-5 text-primary" />
+                  <Phone className="h-5 w-5 shrink-0 text-secondary" />
                   <a
                     href={`tel:${contact.phone.replace(/\s/g, "")}`}
-                    className="text-foreground hover:underline"
+                    className="text-white/85 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-secondary"
                   >
                     {contact.phone}
                   </a>
@@ -315,10 +326,10 @@ export default async function AboutPage() {
               )}
               {contact.email && (
                 <li className="flex items-center gap-3">
-                  <Mail className="h-5 w-5 text-primary" />
+                  <Mail className="h-5 w-5 shrink-0 text-secondary" />
                   <a
                     href={`mailto:${contact.email}`}
-                    className="text-foreground hover:underline"
+                    className="text-white/85 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-secondary"
                   >
                     {contact.email}
                   </a>
@@ -330,7 +341,7 @@ export default async function AboutPage() {
                 href={contact.mapUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-6 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary/90"
+                className="mt-8 inline-flex min-h-11 items-center gap-2 bg-secondary px-5 py-2.5 text-sm font-bold text-secondary-foreground transition-colors hover:bg-amber-400 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
               >
                 Ouvrir dans Maps
                 <ArrowUpRight className="h-4 w-4" />
@@ -339,19 +350,23 @@ export default async function AboutPage() {
           </div>
 
           {about.hours.length > 0 && (
-            <div className="rounded-3xl border border-border bg-background p-6">
-              <SectionHeading title="Horaires d'ouverture" />
-              <ul className="mt-6 divide-y divide-border text-sm">
+            <div>
+              <SectionHeading
+                eyebrow="Informations pratiques"
+                title="Horaires d’ouverture"
+                light
+              />
+              <ul className="mt-8 divide-y divide-white/15 text-sm">
                 {about.hours.map((row, i) => (
                   <li
                     key={`${row.label}-${i}`}
                     className="flex items-center justify-between gap-4 py-3"
                   >
-                    <span className="flex items-center gap-2 text-muted-foreground">
-                      <Clock className="h-4 w-4 text-primary" />
+                    <span className="flex items-center gap-3 text-white/70">
+                      <Clock className="h-4 w-4 text-secondary" />
                       {row.label}
                     </span>
-                    <span className="font-semibold text-foreground">
+                    <span className="text-right font-semibold text-white">
                       {row.value}
                     </span>
                   </li>
