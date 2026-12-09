@@ -14,8 +14,26 @@ export interface DashboardSummary {
   totalComments: number;
   activeAnnouncements: number;
   totalUsers: number;
+  totalAdministrators: number;
+  usersWithClass: number;
   qualifiedViews30Days: number;
   averagePostReadSeconds: number;
+  recentPosts: {
+    id: string;
+    title: string;
+    type: PostType;
+    status: PostStatus;
+    createdAt: Date;
+    publishedAt: Date | null;
+    author: { prenom: string; nom: string };
+  }[];
+  recentActivity: {
+    id: string;
+    action: string;
+    targetType: string;
+    createdAt: Date;
+    actor: { prenom: string; nom: string };
+  }[];
   topPosts: {
     id: string;
     title: string;
@@ -54,8 +72,12 @@ export async function getDashboardSummary(): Promise<DashboardSummaryResult> {
       totalComments,
       activeAnnouncements,
       totalUsers,
+      totalAdministrators,
+      usersWithClass,
       viewStats,
       topPostGroups,
+      recentPosts,
+      recentActivity,
     ] = await Promise.all([
       prisma.post.count(),
       prisma.post.count({ where: { status: PostStatus.PUBLISHED } }),
@@ -71,6 +93,10 @@ export async function getDashboardSummary(): Promise<DashboardSummaryResult> {
         },
       }),
       prisma.user.count(),
+      prisma.user.count({ where: { role: "ADMIN" } }),
+      prisma.user.count({
+        where: { role: "USER", schoolClassId: { not: null } },
+      }),
       prisma.postView.aggregate({
         where: qualifiedViewsWhere,
         _count: { _all: true },
@@ -83,6 +109,30 @@ export async function getDashboardSummary(): Promise<DashboardSummaryResult> {
         _avg: { durationSeconds: true },
         orderBy: { _count: { postId: "desc" } },
         take: 5,
+      }),
+      prisma.post.findMany({
+        orderBy: { createdAt: "desc" },
+        take: 5,
+        select: {
+          id: true,
+          title: true,
+          type: true,
+          status: true,
+          createdAt: true,
+          publishedAt: true,
+          author: { select: { prenom: true, nom: true } },
+        },
+      }),
+      prisma.auditLog.findMany({
+        orderBy: { createdAt: "desc" },
+        take: 6,
+        select: {
+          id: true,
+          action: true,
+          targetType: true,
+          createdAt: true,
+          actor: { select: { prenom: true, nom: true } },
+        },
       }),
     ]);
 
@@ -114,8 +164,12 @@ export async function getDashboardSummary(): Promise<DashboardSummaryResult> {
       totalComments,
       activeAnnouncements,
       totalUsers,
+      totalAdministrators,
+      usersWithClass,
       qualifiedViews30Days: viewStats._count._all,
       averagePostReadSeconds: Math.round(viewStats._avg.durationSeconds ?? 0),
+      recentPosts,
+      recentActivity,
       topPosts,
     };
   } catch (error) {

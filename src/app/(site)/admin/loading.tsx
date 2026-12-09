@@ -14,8 +14,8 @@ export default function Loading() {
         <Pulse className="h-4 w-full max-w-xl" />
       </div>
 
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {Array.from({ length: 4 }, (_, index) => (
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+        {Array.from({ length: 5 }, (_, index) => (
           <div
             key={index}
             className="rounded-lg border border-border bg-background p-4"

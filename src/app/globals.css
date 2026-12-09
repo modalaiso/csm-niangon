@@ -95,6 +95,75 @@ input[type="search"]::-webkit-search-decoration {
     --input: 145 20% 15%;
     --ring: 142 71% 45%;
   }
+
+  .admin-shell {
+    --background: 40 20% 99%;
+    --foreground: 0 0% 12%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 12%;
+    --primary: 145 66% 41%;
+    --primary-foreground: 0 0% 100%;
+    --muted: 210 18% 96%;
+    --muted-foreground: 215 12% 42%;
+    --accent: 145 30% 95%;
+    --accent-foreground: 0 0% 12%;
+    --border: 215 16% 89%;
+    --input: 215 16% 89%;
+    --ring: 145 66% 41%;
+  }
+
+  .admin-shell input:not([type="checkbox"]):not([type="radio"]),
+  .admin-shell textarea,
+  .admin-shell select {
+    border-color: hsl(var(--input));
+    border-radius: 0.5rem;
+    background-color: hsl(var(--card));
+    color: hsl(var(--foreground));
+  }
+
+  .admin-shell input:not([type="checkbox"]):not([type="radio"]):focus-visible,
+  .admin-shell textarea:focus-visible,
+  .admin-shell select:focus-visible {
+    outline: 2px solid hsl(var(--ring) / 0.4);
+    outline-offset: 1px;
+  }
+
+  .admin-shell [class~="rounded-2xl"] {
+    border-radius: 0.75rem;
+  }
+
+  .admin-shell [class~="rounded-3xl"] {
+    border-radius: 0.625rem;
+  }
+
+  .admin-shell .bg-primarys2-700 {
+    background-color: hsl(var(--primary));
+  }
+
+  .admin-shell .text-primarys2-700 {
+    color: hsl(var(--primary));
+  }
+
+  .admin-shell .hover\:bg-primarys2-800:hover {
+    background-color: hsl(var(--primary) / 0.9);
+  }
+
+  .admin-shell .hover\:text-primarys2-700:hover {
+    color: hsl(var(--primary));
+  }
+
+  .dark .admin-shell {
+    --background: 145 18% 7%;
+    --foreground: 140 20% 96%;
+    --card: 145 16% 10%;
+    --card-foreground: 140 20% 96%;
+    --muted: 145 15% 13%;
+    --muted-foreground: 140 10% 66%;
+    --accent: 145 18% 14%;
+    --accent-foreground: 140 20% 96%;
+    --border: 145 14% 20%;
+    --input: 145 14% 20%;
+  }
 }
 
 @layer base {
