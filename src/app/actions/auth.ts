@@ -15,7 +15,8 @@ const signupSchema = z.object({
   prenom: z.string().min(1),
   username: z.string().min(3),
   classe: z.string().min(1),
-  schoolClassId: z.string().optional(),
+  matricule: z.string().optional(),
+  telephone: z.string().optional(),
   email: z.email(),
   password: z.string().min(8),
 });
@@ -88,14 +89,6 @@ export async function signup(input: z.infer<typeof signupSchema>) {
   const parsed = signupSchema.safeParse(input);
   if (!parsed.success) return { error: "Données d'inscription invalides" };
   const formData = parsed.data;
-  const schoolClassId = formData.schoolClassId?.trim() || null;
-  if (schoolClassId) {
-    const schoolClass = await prisma.schoolClass.findUnique({
-      where: { id: schoolClassId },
-      select: { id: true },
-    });
-    if (!schoolClass) return { error: "La classe sélectionnée n'existe plus" };
-  }
 
   const supabase = await createClient();
 
@@ -151,7 +144,8 @@ export async function signup(input: z.infer<typeof signupSchema>) {
         prenom: formData.prenom,
         username: formData.username,
         classe: formData.classe,
-        schoolClassId,
+        matricule: formData.matricule?.trim() || null,
+        telephone: formData.telephone?.trim() || null,
         role: "USER",
       },
     });
