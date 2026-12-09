@@ -263,7 +263,7 @@ export function PostCreateWizard(props: Readonly<PostCreateWizardProps>) {
         })}
       </ol>
 
-      <div className="rounded-2xl border border-border/70 bg-card/80 p-5 shadow-[0_18px_50px_rgba(0,0,0,.14)] sm:p-7">
+      <div className="rounded-xl border border-border bg-background p-5 sm:p-7">
         {/* Étape 1 : type */}
         {step === 1 && (
           <div>

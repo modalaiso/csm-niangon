@@ -44,15 +44,9 @@ const TYPE_BADGES: Record<string, { label: string; className: string }> = {
 };
 
 const STATUS_BADGES: Record<string, { label: string; className: string }> = {
-  DRAFT: {
-    label: "Brouillon",
-    className: "bg-slate-400/10 text-slate-300",
-  },
+  DRAFT: { label: "Brouillon", className: "bg-slate-100 text-slate-600" },
   PUBLISHED: { label: "Publié", className: "bg-primary/10 text-foreground" },
-  ARCHIVED: {
-    label: "Archivé",
-    className: "bg-amber-400/10 text-amber-300",
-  },
+  ARCHIVED: { label: "Archivé", className: "bg-amber-100 text-amber-700" },
 };
 
 const STATUS_OPTIONS: { value: AdminPostStatusFilter; label: string }[] = [
@@ -223,11 +217,11 @@ export function AdminPostsTable() {
     tableBodyContent = rows.map((row) => {
       const typeBadge = TYPE_BADGES[row.type] ?? {
         label: row.type,
-        className: "bg-muted text-muted-foreground",
+        className: "bg-gray-500",
       };
       const statusBadge = STATUS_BADGES[row.status] ?? {
         label: row.status,
-        className: "bg-muted text-muted-foreground",
+        className: "bg-gray-100 text-gray-600",
       };
       return (
         <tr key={row.id} className="align-middle hover:bg-accent/30">
@@ -329,7 +323,7 @@ export function AdminPostsTable() {
   return (
     <div className="space-y-4">
       {/* Filtres */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-border/70 bg-card/80 p-3 shadow-[0_12px_35px_rgba(0,0,0,.12)] sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-3 rounded-xl border border-border bg-background p-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -413,7 +407,7 @@ export function AdminPostsTable() {
       {error && <p className="mb-3 text-sm text-destructive">{error}</p>}
 
       {/* Table */}
-      <div className="overflow-x-auto rounded-2xl border border-border/70 bg-card/80 shadow-[0_18px_50px_rgba(0,0,0,.14)]">
+      <div className="overflow-x-auto rounded-xl border border-border bg-background">
         <table className="w-full min-w-225 text-left text-sm">
           <thead>
             <tr className="border-b border-border bg-muted/50 text-xs font-semibold uppercase tracking-wide text-muted-foreground">

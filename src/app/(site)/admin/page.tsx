@@ -1,34 +1,21 @@
-import {
-  ArrowUpRight,
-  BookOpen,
-  CalendarDays,
-  Clock3,
-  Eye,
-  FileText,
-  type LucideIcon,
-  MessageSquareWarning,
-  MousePointer2,
-  Search,
-  Share2,
-  ShieldCheck,
-  Users,
-} from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { getDashboardSummary } from "@/app/actions/admin-dashboard";
 import {
   getAdminAnalyticsDashboard,
   type VisitPeriod,
 } from "@/app/actions/analytics";
+import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { AnalyticsExportButton } from "@/components/admin/analytics-export-button";
 import { VisitTrendChart } from "@/components/admin/visit-trend-chart";
 import { requireDashboardAccess } from "@/lib/auth/admin-guard";
 
 export const metadata = {
-  title: "Vue d’ensemble | Dashboard - CSM Niangon",
+  title: "Vue d'ensemble | Dashboard - CSM Niangon",
 };
 
 const PERIOD_ORDER: { key: VisitPeriod; short: string }[] = [
-  { key: "daily", short: "Aujourd’hui" },
+  { key: "daily", short: "Aujourd'hui" },
   { key: "weekly", short: "Cette semaine" },
   { key: "monthly", short: "Ce mois-ci" },
   { key: "quarterly", short: "Ce trimestre" },
@@ -37,31 +24,6 @@ const PERIOD_ORDER: { key: VisitPeriod; short: string }[] = [
 ];
 
 const numberFormatter = new Intl.NumberFormat("fr-FR");
-
-const TONE_STYLES = {
-  emerald: {
-    icon: "border-primary/20 bg-primary/10 text-primary",
-    glow: "bg-primary/15",
-    bar: "bg-primary",
-  },
-  cyan: {
-    icon: "border-cyan-400/20 bg-cyan-400/10 text-cyan-300",
-    glow: "bg-cyan-400/10",
-    bar: "bg-cyan-400",
-  },
-  amber: {
-    icon: "border-amber-400/20 bg-amber-400/10 text-amber-300",
-    glow: "bg-amber-400/10",
-    bar: "bg-amber-400",
-  },
-  violet: {
-    icon: "border-violet-400/20 bg-violet-400/10 text-violet-300",
-    glow: "bg-violet-400/10",
-    bar: "bg-violet-400",
-  },
-} as const;
-
-type MetricTone = keyof typeof TONE_STYLES;
 
 function formatDuration(seconds: number): string {
   if (seconds >= 60) {
@@ -78,105 +40,19 @@ function MetricCard({
   label,
   value,
   detail,
-  Icon,
-  tone,
 }: Readonly<{
   label: string;
   value: string;
   detail: string;
-  Icon: LucideIcon;
-  tone: MetricTone;
 }>) {
-  const styles = TONE_STYLES[tone];
-  const bars = [24, 42, 31, 56, 47, 68, 52, 76, 64, 82];
-
   return (
-    <article className="relative overflow-hidden rounded-2xl border border-border/70 bg-card/80 p-5 shadow-[0_18px_50px_rgba(0,0,0,.18)]">
-      <div
-        aria-hidden="true"
-        className={`absolute -right-8 -top-10 h-28 w-28 rounded-full blur-3xl ${styles.glow}`}
-      />
-      <div className="relative flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <span
-              className={`flex h-8 w-8 items-center justify-center rounded-lg border ${styles.icon}`}
-            >
-              <Icon className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
-              {label}
-            </p>
-          </div>
-          <p className="mt-4 text-3xl font-bold tabular-nums tracking-tight text-foreground">
-            {value}
-          </p>
-          <p className="mt-1 text-xs leading-5 text-muted-foreground">
-            {detail}
-          </p>
-        </div>
-        <div
-          aria-hidden="true"
-          className="flex h-14 items-end gap-1 opacity-80"
-        >
-          {bars.map((height, index) => (
-            <span
-              key={`${height}-${index}`}
-              className={`w-1 rounded-full ${styles.bar}`}
-              style={{ height: `${height}%` }}
-            />
-          ))}
-        </div>
-      </div>
+    <article className="rounded-lg border border-border bg-background px-4 py-3.5">
+      <p className="text-sm font-medium text-muted-foreground">{label}</p>
+      <p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight text-foreground">
+        {value}
+      </p>
+      <p className="mt-1 text-xs leading-5 text-muted-foreground">{detail}</p>
     </article>
-  );
-}
-
-function Panel({
-  children,
-  className = "",
-}: Readonly<{ children: React.ReactNode; className?: string }>) {
-  return (
-    <section
-      className={`rounded-2xl border border-border/70 bg-card/80 p-5 shadow-[0_18px_50px_rgba(0,0,0,.16)] sm:p-6 ${className}`}
-    >
-      {children}
-    </section>
-  );
-}
-
-function ShortcutCard({
-  href,
-  title,
-  detail,
-  Icon,
-}: Readonly<{
-  href: string;
-  title: string;
-  detail: string;
-  Icon: LucideIcon;
-}>) {
-  return (
-    <Link
-      href={href}
-      className="group flex items-center gap-4 rounded-xl border border-border/60 bg-card/60 p-4 transition-colors hover:border-primary/40 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary">
-        <Icon className="h-5 w-5" aria-hidden="true" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold text-foreground">
-          {title}
-        </span>
-        <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-          {detail}
-        </span>
-      </span>
-      <ArrowUpRight
-        className="h-4 w-4 shrink-0 text-muted-foreground transition-colors group-hover:text-primary"
-        aria-hidden="true"
-      />
-    </Link>
   );
 }
 
@@ -202,7 +78,7 @@ export default async function AdminDashboardPage() {
   const weeklyVisitors = statsByPeriod.get("weekly")?.uniqueSessions ?? 0;
 
   let topPostsContent = (
-    <p className="px-3 py-8 text-center text-sm text-muted-foreground">
+    <p className="px-3 py-6 text-center text-sm text-muted-foreground">
       Les données des publications sont temporairement indisponibles.
     </p>
   );
@@ -210,25 +86,25 @@ export default async function AdminDashboardPage() {
   if (summary) {
     if (summary.topPosts.length === 0) {
       topPostsContent = (
-        <p className="rounded-xl border border-border/50 bg-muted/20 px-4 py-8 text-center text-sm text-muted-foreground">
+        <p className="rounded-md bg-muted/60 px-4 py-6 text-center text-sm text-muted-foreground">
           Les publications apparaîtront après les premières lectures qualifiées.
         </p>
       );
     } else {
       topPostsContent = (
-        <ol className="divide-y divide-border/60">
+        <ol className="divide-y divide-border">
           {summary.topPosts.map((post, index) => (
             <li
               key={post.id}
               className="flex items-center justify-between gap-3 py-3"
             >
               <span className="flex min-w-0 items-center gap-3">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-muted/30 text-xs font-semibold text-muted-foreground">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-semibold text-muted-foreground">
                   {index + 1}
                 </span>
                 <Link
                   href={`/posts/${post.id}`}
-                  className="min-w-0 truncate text-sm font-medium text-foreground hover:text-primary hover:underline"
+                  className="min-w-0 truncate text-sm font-medium text-foreground hover:text-primarys2-700 hover:underline"
                 >
                   {post.title}
                 </Link>
@@ -250,40 +126,23 @@ export default async function AdminDashboardPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1480px] space-y-5">
-      <header className="flex flex-col gap-5 rounded-2xl border border-border/70 bg-card/70 px-5 py-6 shadow-[0_18px_50px_rgba(0,0,0,.14)] sm:px-6 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-primary shadow-[0_0_14px_hsl(var(--primary))]" />
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
-              Centre de pilotage
-            </p>
-          </div>
-          <h1 className="mt-3 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-            Vue d’ensemble
-          </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-            Bonjour {currentUser.prenom}. Suivez l’audience, les publications et
-            l’activité de la communauté.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
-            <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-            Données actualisées
-          </span>
+    <div className="mx-auto max-w-7xl space-y-6">
+      <AdminPageHeader
+        title="Vue d’ensemble"
+        description={`Bonjour ${currentUser.prenom}. Suivez l’audience, les publications et l’activité de la communauté.`}
+        action={
           <AnalyticsExportButton
             visits={visitStats}
             analytics={analytics}
             dashboard={summary}
           />
-        </div>
-      </header>
+        }
+      />
 
       {summary === null && (
         <div
           aria-live="polite"
-          className="rounded-xl border border-amber-400/20 bg-amber-400/10 px-4 py-3 text-sm text-amber-200"
+          className="rounded-md border border-amber-300/70 bg-amber-50 px-4 py-3 text-sm text-amber-900"
         >
           Les indicateurs éditoriaux sont temporairement indisponibles. Les
           chiffres non chargés ne sont pas remplacés par des zéros.
@@ -292,75 +151,63 @@ export default async function AdminDashboardPage() {
 
       <section
         aria-label="Indicateurs clés"
-        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
       >
         <MetricCard
-          label="Vues qualifiées"
+          label="Vues qualifiées aujourd’hui"
           value={numberFormatter.format(todayViews)}
-          detail="Aujourd’hui · activité d’au moins 10 s"
-          Icon={Eye}
-          tone="emerald"
+          detail="Pages consultées au moins 10 secondes"
         />
         <MetricCard
-          label="Visiteurs uniques"
+          label="Visiteurs uniques cette semaine"
           value={numberFormatter.format(weeklyVisitors)}
-          detail="Cette semaine · sessions distinctes"
-          Icon={Users}
-          tone="cyan"
+          detail="Sessions distinctes mesurées"
         />
         <MetricCard
-          label="Lectures"
+          label="Lectures de publications"
           value={
             summary ? numberFormatter.format(summary.qualifiedViews30Days) : "—"
           }
           detail={
             summary
-              ? "30 derniers jours · publications"
+              ? "30 derniers jours · lectures d’au moins 10 s"
               : "Données éditoriales indisponibles"
           }
-          Icon={BookOpen}
-          tone="amber"
         />
         <MetricCard
-          label="Temps moyen"
+          label="Temps moyen de lecture"
           value={summary ? formatDuration(summary.averagePostReadSeconds) : "—"}
           detail={
             summary
-              ? "Par lecture qualifiée · 30 jours"
+              ? "Par lecture qualifiée · 30 derniers jours"
               : "Données éditoriales indisponibles"
           }
-          Icon={Clock3}
-          tone="violet"
         />
       </section>
 
-      <section className="grid gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(290px,.8fr)]">
-        <Panel>
-          <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+      <section className="grid gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,0.8fr)]">
+        <div className="min-w-0 rounded-lg border border-border bg-background p-4 sm:p-5">
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-base font-semibold text-foreground">
+              <h2 className="font-semibold text-foreground">
                 Évolution du trafic
               </h2>
               <p className="mt-1 text-xs text-muted-foreground">
                 Vues qualifiées par jour · 30 derniers jours
               </p>
             </div>
-            <span className="rounded-full border border-border/60 bg-muted/20 px-3 py-1.5 text-[11px] text-muted-foreground">
-              Seuil : 10 s d’activité
-            </span>
-          </div>
-          <VisitTrendChart data={trend} />
-        </Panel>
-
-        <Panel>
-          <div>
-            <h2 className="text-base font-semibold text-foreground">
-              Engagement
-            </h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Activité mesurée sur les 30 derniers jours
+            <p className="text-xs text-muted-foreground">
+              Seuil de qualification : 10 s d’activité
             </p>
           </div>
+          <VisitTrendChart data={trend} />
+        </div>
+
+        <section className="rounded-lg border border-border bg-background p-4 sm:p-5">
+          <h2 className="font-semibold text-foreground">Engagement</h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Activité mesurée sur les 30 derniers jours
+          </p>
           <div className="mt-5 space-y-4">
             <div className="flex items-center justify-between gap-3">
               <div>
@@ -397,54 +244,45 @@ export default async function AdminDashboardPage() {
                   Sessions engagées parmi les vues
                 </p>
               </div>
-              <p className="text-xl font-bold text-primary">
+              <p className="text-xl font-bold text-foreground">
                 {analytics.engagementRate}%
               </p>
             </div>
-          </div>
-          <div className="my-5 h-px bg-border/70" />
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              {
-                value: analytics.scrollDepth90,
-                label: "Lectures à 90 %",
-                Icon: MousePointer2,
-              },
-              {
-                value: analytics.searches,
-                label: "Recherches",
-                Icon: Search,
-              },
-              {
-                value: analytics.shares,
-                label: "Partages",
-                Icon: Share2,
-              },
-            ].map(({ value, label, Icon }) => (
-              <div
-                key={label}
-                className="rounded-xl border border-border/50 bg-muted/20 px-2 py-3 text-center"
-              >
-                <Icon
-                  className="mx-auto h-4 w-4 text-primary"
-                  aria-hidden="true"
-                />
-                <p className="mt-2 text-lg font-bold text-foreground">
-                  {numberFormatter.format(value)}
+            <div className="h-px bg-border" />
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-md bg-muted/60 px-2 py-3">
+                <p className="text-lg font-bold text-foreground">
+                  {numberFormatter.format(analytics.scrollDepth90)}
                 </p>
-                <p className="mt-1 text-[10px] leading-4 text-muted-foreground">
-                  {label}
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  Lectures à 90 %
                 </p>
               </div>
-            ))}
+              <div className="rounded-md bg-muted/60 px-2 py-3">
+                <p className="text-lg font-bold text-foreground">
+                  {numberFormatter.format(analytics.searches)}
+                </p>
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  Recherches
+                </p>
+              </div>
+              <div className="rounded-md bg-muted/60 px-2 py-3">
+                <p className="text-lg font-bold text-foreground">
+                  {numberFormatter.format(analytics.shares)}
+                </p>
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  Partages
+                </p>
+              </div>
+            </div>
           </div>
-        </Panel>
+        </section>
       </section>
 
       <section>
         <div className="mb-3 flex items-end justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="font-semibold text-foreground">
               Vue du trafic par période
             </h2>
             <p className="mt-1 text-xs text-muted-foreground">
@@ -459,13 +297,13 @@ export default async function AdminDashboardPage() {
             return (
               <article
                 key={period.key}
-                className="rounded-xl border border-border/60 bg-card/60 px-4 py-4 transition-colors hover:border-primary/30"
+                className="rounded-lg border border-border bg-background px-4 py-3"
               >
                 <p className="text-xs font-medium text-muted-foreground">
                   {period.short}
                 </p>
-                <div className="mt-3 flex items-baseline justify-between gap-3">
-                  <p className="text-2xl font-bold tabular-nums text-foreground">
+                <div className="mt-2 flex items-baseline justify-between gap-3">
+                  <p className="text-2xl font-bold text-foreground">
                     {numberFormatter.format(stat?.count ?? 0)}
                   </p>
                   <p className="text-xs text-muted-foreground">
@@ -480,35 +318,37 @@ export default async function AdminDashboardPage() {
       </section>
 
       <section className="grid gap-4 xl:grid-cols-2">
-        <Panel>
+        <div className="rounded-lg border border-border bg-background p-4 sm:p-5">
           <div className="mb-4">
-            <h2 className="text-base font-semibold text-foreground">
-              Pages les plus consultées
-            </h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Depuis le début du mois · lecture active ≥ 10 s
-            </p>
+            <div>
+              <h2 className="font-semibold text-foreground">
+                Pages les plus consultées
+              </h2>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Depuis le début du mois · lecture active ≥ 10 s
+              </p>
+            </div>
           </div>
           {topPages.length === 0 ? (
-            <p className="rounded-xl border border-border/50 bg-muted/20 px-4 py-8 text-center text-sm text-muted-foreground">
+            <p className="rounded-md bg-muted/60 px-4 py-6 text-center text-sm text-muted-foreground">
               Pas encore assez de données qualifiées.
             </p>
           ) : (
-            <ol className="divide-y divide-border/60">
+            <ol className="divide-y divide-border">
               {topPages.map((page, index) => (
                 <li
                   key={page.path}
                   className="flex items-center justify-between gap-3 py-3"
                 >
                   <span className="flex min-w-0 items-center gap-3">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-muted/30 text-xs font-semibold text-muted-foreground">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-semibold text-muted-foreground">
                       {index + 1}
                     </span>
                     {page.path.startsWith("/") &&
                     !page.path.startsWith("//") ? (
                       <Link
                         href={page.path}
-                        className="truncate text-sm font-medium text-foreground hover:text-primary hover:underline"
+                        className="truncate text-sm font-medium text-foreground hover:text-primarys2-700 hover:underline"
                       >
                         {page.path}
                       </Link>
@@ -525,26 +365,28 @@ export default async function AdminDashboardPage() {
               ))}
             </ol>
           )}
-        </Panel>
+        </div>
 
-        <Panel>
+        <div className="rounded-lg border border-border bg-background p-4 sm:p-5">
           <div className="mb-4">
-            <h2 className="text-base font-semibold text-foreground">
-              Publications qui retiennent l’attention
-            </h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Classement par lectures qualifiées · 30 derniers jours
-            </p>
+            <div>
+              <h2 className="font-semibold text-foreground">
+                Publications qui retiennent l’attention
+              </h2>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Classement par lectures qualifiées · 30 derniers jours
+              </p>
+            </div>
           </div>
           {topPostsContent}
-        </Panel>
+        </div>
       </section>
 
       <section aria-labelledby="admin-shortcuts-heading">
-        <div className="mb-3">
+        <div className="mb-2">
           <h2
             id="admin-shortcuts-heading"
-            className="text-base font-semibold text-foreground"
+            className="font-semibold text-foreground"
           >
             Accès de gestion
           </h2>
@@ -552,50 +394,88 @@ export default async function AdminDashboardPage() {
             Ouvrir les outils associés à votre rôle.
           </p>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-x-8 sm:grid-cols-2">
           {canManagePosts && (
-            <ShortcutCard
+            <Link
               href="/admin/posts"
-              title="Publications"
-              detail={
-                summary
-                  ? `${numberFormatter.format(summary.publishedPosts)} publiées · ${numberFormatter.format(summary.draftPosts)} brouillons`
-                  : "Gérer les contenus et leur diffusion"
-              }
-              Icon={FileText}
-            />
+              className="group flex min-h-16 items-center justify-between gap-4 border-b border-border py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              <div>
+                <p className="text-sm font-medium text-foreground group-hover:text-primarys2-700">
+                  Publications
+                </p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {summary
+                    ? `${numberFormatter.format(summary.publishedPosts)} publiées · ${numberFormatter.format(summary.draftPosts)} brouillons`
+                    : "Gérer les contenus et leur diffusion"}
+                </p>
+              </div>
+              <ArrowRight
+                className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primarys2-700"
+                aria-hidden="true"
+              />
+            </Link>
           )}
           {canModerate && (
-            <ShortcutCard
+            <Link
               href="/admin/moderation"
-              title="Modération"
-              detail={
-                summary
-                  ? `${numberFormatter.format(summary.pendingComments)} ${pendingCommentLabel} à examiner`
-                  : "Examiner les commentaires signalés"
-              }
-              Icon={MessageSquareWarning}
-            />
+              className="group flex min-h-16 items-center justify-between gap-4 border-b border-border py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              <div>
+                <p className="text-sm font-medium text-foreground group-hover:text-primarys2-700">
+                  Modération
+                </p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {summary
+                    ? `${numberFormatter.format(summary.pendingComments)} ${pendingCommentLabel} à examiner`
+                    : "Examiner les commentaires signalés"}
+                </p>
+              </div>
+              <ArrowRight
+                className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primarys2-700"
+                aria-hidden="true"
+              />
+            </Link>
           )}
           {canManagePosts && (
-            <ShortcutCard
+            <Link
               href="/admin/schedules"
-              title="Emplois du temps"
-              detail="Organiser les classes et les matières"
-              Icon={CalendarDays}
-            />
+              className="group flex min-h-16 items-center justify-between gap-4 border-b border-border py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              <div>
+                <p className="text-sm font-medium text-foreground group-hover:text-primarys2-700">
+                  Emplois du temps
+                </p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Organiser les classes et les matières
+                </p>
+              </div>
+              <ArrowRight
+                className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primarys2-700"
+                aria-hidden="true"
+              />
+            </Link>
           )}
           {isAdmin && (
-            <ShortcutCard
+            <Link
               href="/admin/users"
-              title="Utilisateurs"
-              detail={
-                summary
-                  ? `${numberFormatter.format(summary.totalUsers)} comptes · gérer les rôles`
-                  : "Gérer les rôles et les accès"
-              }
-              Icon={ShieldCheck}
-            />
+              className="group flex min-h-16 items-center justify-between gap-4 border-b border-border py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              <div>
+                <p className="text-sm font-medium text-foreground group-hover:text-primarys2-700">
+                  Utilisateurs
+                </p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {summary
+                    ? `${numberFormatter.format(summary.totalUsers)} comptes · gérer les rôles`
+                    : "Gérer les rôles et les accès"}
+                </p>
+              </div>
+              <ArrowRight
+                className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primarys2-700"
+                aria-hidden="true"
+              />
+            </Link>
           )}
         </div>
       </section>

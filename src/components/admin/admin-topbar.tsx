@@ -25,7 +25,6 @@ function getAdminPageLabel(pathname: string) {
   if (pathname.startsWith("/admin/comments")) return "Commentaires";
   if (pathname.startsWith("/admin/moderation")) return "Modération";
   if (pathname.startsWith("/admin/users")) return "Utilisateurs";
-  if (pathname.startsWith("/admin/about")) return "Page À propos";
   return "Vue d’ensemble";
 }
 
@@ -34,7 +33,7 @@ export function AdminTopbar(props: Readonly<AdminTopbarProps>) {
   const pageLabel = getAdminPageLabel(pathname);
 
   return (
-    <header className="sticky top-0 z-30 hidden min-h-14 items-center justify-between border-b border-border/70 bg-card/90 px-6 py-2 backdrop-blur md:flex">
+    <header className="sticky top-0 z-30 hidden min-h-14 items-center justify-between border-b border-border bg-background px-6 py-2 md:flex">
       <div className="flex items-center gap-2 text-sm">
         <span className="text-muted-foreground">CSM Niangon</span>
         <span aria-hidden="true" className="text-border">

@@ -181,7 +181,7 @@ export function AdminSidebar(props: Readonly<AdminSidebarProps>) {
 
   return (
     <>
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-border/70 bg-card/90 px-3 py-5 backdrop-blur md:flex">
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-border bg-background px-3 py-5 md:flex">
         <Link href="/admin" className="mb-7 flex items-center gap-3 px-2">
           <img src="/logo.png" alt="" className="h-9 w-9 object-contain" />
           <span className="min-w-0">
@@ -205,7 +205,7 @@ export function AdminSidebar(props: Readonly<AdminSidebarProps>) {
         </Link>
       </aside>
 
-      <div className="sticky top-0 z-40 flex items-center justify-between border-b border-border/70 bg-card/90 px-4 py-2.5 backdrop-blur md:hidden">
+      <div className="sticky top-0 z-40 flex items-center justify-between border-b border-border bg-background px-4 py-2.5 md:hidden">
         <Link href="/admin" className="flex items-center gap-2.5">
           <img src="/logo.png" alt="" className="h-8 w-8 object-contain" />
           <span className="text-sm font-semibold text-foreground">
@@ -248,7 +248,7 @@ export function AdminSidebar(props: Readonly<AdminSidebarProps>) {
             ref={mobileMenuRef}
             aria-modal="true"
             aria-labelledby="admin-mobile-menu-title"
-            className="absolute inset-y-0 left-0 m-0 flex max-h-none max-w-none w-[min(19rem,88vw)] flex-col border-r border-border/70 bg-card p-4"
+            className="absolute inset-y-0 left-0 m-0 flex max-h-none max-w-none w-[min(19rem,88vw)] flex-col border-r border-border bg-background p-4"
           >
             <div className="mb-5 flex items-center justify-between border-b border-border pb-4">
               <span

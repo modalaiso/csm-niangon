@@ -19,7 +19,7 @@ export function ModerationTabs() {
 
   return (
     <div className="space-y-5">
-      <div className="flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-border/70 bg-card/80 p-1 shadow-[0_12px_35px_rgba(0,0,0,.12)]">
+      <div className="flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-border bg-background p-1">
         {TABS.map((tab) => (
           <button
             key={tab.id}
@@ -29,7 +29,7 @@ export function ModerationTabs() {
             className={cn(
               "min-h-10 whitespace-nowrap rounded-md px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
               active === tab.id
-                ? "bg-primary text-primary-foreground"
+                ? "bg-primarys2-700 text-white"
                 : "text-muted-foreground hover:bg-muted hover:text-foreground",
             )}
           >
