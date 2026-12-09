@@ -30,18 +30,8 @@ export default async function SchedulesPage() {
         {classes.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-2xl py-16 text-center">
             <p className="text-base font-medium text-muted-foreground">
-              Aucun emploi du temps publié n'est rattaché à votre compte.
+              Aucun emploi du temps.
             </p>
-            <p className="mt-1 max-w-lg text-sm text-muted-foreground">
-              Connectez-vous et demandez à l'administration d'associer votre
-              compte à la classe de l'élève si nécessaire.
-            </p>
-            <Link
-              href="/login"
-              className="mt-3 rounded-md px-3 py-2 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              Se connecter
-            </Link>
           </div>
         ) : (
           <div className="space-y-8">
