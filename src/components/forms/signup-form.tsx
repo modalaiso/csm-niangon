@@ -185,7 +185,7 @@ export function SignupForm(_props: Readonly<SignupFormProps>) {
           <Label htmlFor="matricule">Matricule</Label>
           <Input
             id="matricule"
-            placeholder="Ex : 12346789A"
+            placeholder="12346789A"
             {...register("matricule")}
           />
         </div>
@@ -195,7 +195,7 @@ export function SignupForm(_props: Readonly<SignupFormProps>) {
           <Input
             id="telephone"
             type="tel"
-            placeholder="Ex : +225 07 00 00 00 00"
+            placeholder="+225 01 23 45 67 89"
             {...register("telephone")}
           />
         </div>

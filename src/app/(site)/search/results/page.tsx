@@ -1,12 +1,7 @@
-import {
-  ArrowLeft,
-  Calendar,
-  ChevronLeft,
-  ChevronRight,
-  Eye,
-} from "lucide-react";
+import { Calendar, ChevronLeft, ChevronRight, Eye } from "lucide-react";
 import Link from "next/link";
 import { getSearchResults } from "@/app/actions/search";
+import { BackButton } from "@/components/navigation/back-button";
 import { Button } from "@/components/ui/button";
 import { cn, formatRelativeTime } from "@/lib/utils";
 
@@ -63,13 +58,12 @@ export default async function SearchResultsPage(
       {/* Header */}
       <div>
         <div className="container flex flex-row items-start sm:items-center justify-between gap-2 px-4 py-6 sm:py-8">
-          <Link
-            href="/"
+          <BackButton
+            fallbackHref="/"
             className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground hover:underline"
           >
-            <ArrowLeft className="h-4 w-4" />
             Retour
-          </Link>
+          </BackButton>
           <p className="text-xs sm:text-sm text-muted-foreground mt-2">
             {resultText}
           </p>

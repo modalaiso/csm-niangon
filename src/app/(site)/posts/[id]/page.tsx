@@ -1,9 +1,10 @@
-import { ArrowLeft, Calendar } from "lucide-react";
+import { Calendar } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getPostComments } from "@/app/actions/comments";
 import { getLikeInfo } from "@/app/actions/likes";
 import { getPostById, getRelatedPosts } from "@/app/actions/posts";
+import { BackButton } from "@/components/navigation/back-button";
 import { CommentSection } from "@/components/posts/comment-section";
 import { LikeButton } from "@/components/posts/like-button";
 import { PostGallery } from "@/components/posts/post-gallery";
@@ -102,13 +103,12 @@ export default async function PostPage(props: Readonly<PostPageProps>) {
   return (
     <main className="min-h-screen bg-background">
       <div className="container max-w-3xl px-4 py-6 sm:py-8">
-        <Link
-          href="/"
+        <BackButton
+          fallbackHref="/"
           className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground hover:underline"
         >
-          <ArrowLeft className="h-4 w-4" />
           Retour
-        </Link>
+        </BackButton>
 
         <article className="mt-6">
           <span

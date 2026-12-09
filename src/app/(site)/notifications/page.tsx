@@ -24,6 +24,7 @@ export default async function NotificationsPage() {
         <PushNotificationControl />
         <div className="mt-6">
           <NotificationsPageClient
+            userId={result.userId}
             initialNotifications={result.notifications}
           />
         </div>

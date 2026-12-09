@@ -18,6 +18,7 @@ import {
   type NotificationItem,
 } from "@/app/actions/notifications";
 import { Avatar } from "@/components/ui/avatar";
+import { useNotificationRealtime } from "@/hooks/use-notification-realtime";
 import { cn } from "@/lib/utils";
 
 function formatRelative(date: Date): string {
@@ -33,7 +34,7 @@ function formatRelative(date: Date): string {
 
 const POLL_INTERVAL_MS = 30000;
 
-export function NotificationBell() {
+export function NotificationBell(props: Readonly<{ userId: string }>) {
   const router = useRouter();
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
@@ -41,12 +42,36 @@ export function NotificationBell() {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const isOpenRef = useRef(isOpen);
+
+  useEffect(() => {
+    isOpenRef.current = isOpen;
+  }, [isOpen]);
 
   const refreshCount = useCallback(() => {
     getUnreadNotificationCount()
       .then(setUnreadCount)
-      .catch(() => {});
+      .catch((error) =>
+        console.error("Erreur lors du rafraîchissement du compteur:", error),
+      );
   }, []);
+
+  const refreshNotifications = useCallback(() => {
+    getMyNotifications(8)
+      .then((result) => {
+        if ("notifications" in result) setNotifications(result.notifications);
+      })
+      .catch((error) => {
+        console.error("Erreur lors du chargement des notifications:", error);
+      });
+  }, []);
+
+  const handleRealtimeChange = useCallback(() => {
+    refreshCount();
+    if (isOpenRef.current) refreshNotifications();
+  }, [refreshCount, refreshNotifications]);
+
+  useNotificationRealtime(props.userId, "bell", handleRealtimeChange);
 
   useEffect(() => {
     refreshCount();

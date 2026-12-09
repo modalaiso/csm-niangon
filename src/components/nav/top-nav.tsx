@@ -90,7 +90,7 @@ export function TopNav(props: Readonly<TopNavProps>) {
         </div>
 
         <div className="hidden lg:flex container h-14 items-center justify-center px-4">
-          <nav className="hidden lg:flex items-center gap-4">
+          <nav className="hidden lg:flex items-center gap-6">
             {navLinks.map((link) => (
               <Link
                 key={link.href}
@@ -141,7 +141,7 @@ export function TopNav(props: Readonly<TopNavProps>) {
           <div className="hidden lg:flex items-center gap-2">
             {props.user && props.userProfile ? (
               <>
-                <NotificationBell />
+                <NotificationBell userId={props.user.id} />
                 <ProfileMenu
                   nom={props.userProfile.nom}
                   prenom={props.userProfile.prenom}
@@ -173,7 +173,7 @@ export function TopNav(props: Readonly<TopNavProps>) {
           {/* Mobile Menu Toggle */}
           <div className="flex lg:hidden gap-1 items-center">
             <SearchDropdown />
-            {props.user && <NotificationBell />}
+            {props.user && <NotificationBell userId={props.user.id} />}
             <Sheet>
               <SheetTrigger asChild>
                 <Button
@@ -221,11 +221,7 @@ export function TopNav(props: Readonly<TopNavProps>) {
                         <Link
                           key={link.href}
                           href={link.href}
-                          className={`text-sm font-medium hover:underline ${
-                            pathname === link.href
-                              ? "text-primary"
-                              : "text-muted-foreground"
-                          }`}
+                          className="text-sm font-medium hover:underline"
                         >
                           {link.label}
                         </Link>
