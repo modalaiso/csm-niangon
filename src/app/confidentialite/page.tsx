@@ -31,8 +31,8 @@ export default function ConfidentialitePage() {
         <ul className="list-disc space-y-1.5 pl-5 text-muted-foreground">
           <li>
             <strong>Données de compte</strong> : nom, prénoms, nom
-            d'utilisateur, email, classe, matricule (facultatif), photo de
-            profil.
+            d'utilisateur, email, classe, matricule (facultatif), numéro de
+            téléphone (facultatif), photo de profil.
           </li>
           <li>
             <strong>Contenu publié</strong> : publications, commentaires,
