@@ -1,6 +1,8 @@
 "use server";
 
+import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { getPushVapidPublicKey } from "@/lib/push-notifications";
 import { createClient } from "@/lib/supabase/server";
 
 export interface NotificationItem {
@@ -25,6 +27,110 @@ async function getCurrentUserId(): Promise<string | null> {
     data: { user },
   } = await supabase.auth.getUser();
   return user?.id ?? null;
+}
+
+const pushSubscriptionSchema = z.object({
+  endpoint: z.string().url().max(4096),
+  keys: z.object({
+    p256dh: z.string().min(1).max(256),
+    auth: z.string().min(1).max(256),
+  }),
+});
+
+const PUSH_SERVICE_HOSTS = [
+  "fcm.googleapis.com",
+  "push.services.mozilla.com",
+  "notify.windows.com",
+  "push.apple.com",
+];
+
+function isAllowedPushEndpoint(endpoint: string): boolean {
+  try {
+    const url = new URL(endpoint);
+    return (
+      url.protocol === "https:" &&
+      url.port === "" &&
+      PUSH_SERVICE_HOSTS.some(
+        (host) => url.hostname === host || url.hostname.endsWith(`.${host}`),
+      )
+    );
+  } catch {
+    return false;
+  }
+}
+
+type PushSubscriptionResult =
+  | { success: true }
+  | {
+      error: "auth_required" | "unavailable" | "invalid" | "unknown";
+    };
+
+export async function getPushVapidPublicKeyForUser(): Promise<string | null> {
+  const userId = await getCurrentUserId();
+  if (!userId) return null;
+  return getPushVapidPublicKey();
+}
+
+export async function savePushSubscription(
+  input: unknown,
+): Promise<PushSubscriptionResult> {
+  const userId = await getCurrentUserId();
+  if (!userId) return { error: "auth_required" };
+
+  const parsed = pushSubscriptionSchema.safeParse(input);
+  if (!parsed.success || !isAllowedPushEndpoint(parsed.data.endpoint)) {
+    return { error: "invalid" };
+  }
+  if (!getPushVapidPublicKey()) return { error: "unavailable" };
+
+  try {
+    await prisma.pushSubscription.upsert({
+      where: { endpoint: parsed.data.endpoint },
+      create: {
+        userId,
+        endpoint: parsed.data.endpoint,
+        p256dh: parsed.data.keys.p256dh,
+        auth: parsed.data.keys.auth,
+      },
+      update: {
+        userId,
+        p256dh: parsed.data.keys.p256dh,
+        auth: parsed.data.keys.auth,
+      },
+    });
+    return { success: true };
+  } catch (error) {
+    console.error(
+      "Erreur lors de l'enregistrement de l'abonnement push:",
+      error,
+    );
+    return { error: "unknown" };
+  }
+}
+
+export async function removePushSubscription(
+  endpoint: string,
+): Promise<PushSubscriptionResult> {
+  const userId = await getCurrentUserId();
+  if (!userId) return { error: "auth_required" };
+
+  if (
+    endpoint.length > 4096 ||
+    !pushSubscriptionSchema.shape.endpoint.safeParse(endpoint).success ||
+    !isAllowedPushEndpoint(endpoint)
+  ) {
+    return { error: "invalid" };
+  }
+
+  try {
+    await prisma.pushSubscription.deleteMany({
+      where: { endpoint, userId },
+    });
+    return { success: true };
+  } catch (error) {
+    console.error("Erreur lors de la suppression de l'abonnement push:", error);
+    return { error: "unknown" };
+  }
 }
 
 type GetNotificationsResult =

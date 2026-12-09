@@ -1,5 +1,6 @@
 import { ArrowUpRight, Clock, Mail, MapPin, Phone, Quote } from "lucide-react";
 import Link from "next/link";
+import { connection } from "next/server";
 import { getAboutContent } from "@/app/actions/about";
 import { AboutIcon } from "@/components/about/about-icon";
 import { Avatar } from "@/components/ui/avatar";
@@ -47,6 +48,8 @@ function SectionHeading(
 }
 
 export default async function AboutPage() {
+  await connection();
+
   const about = await getAboutContent();
   const { hero, presentation, director, contact } = about;
   const hasDirector = director.name.trim() || director.message.trim();

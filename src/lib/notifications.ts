@@ -1,5 +1,6 @@
 import type { NotificationType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { sendPushNotification } from "@/lib/push-notifications";
 
 interface CreateNotificationInput {
   type: NotificationType;
@@ -13,7 +14,7 @@ interface CreateNotificationInput {
 
 async function createNotification(input: CreateNotificationInput) {
   try {
-    await prisma.notification.create({
+    const notification = await prisma.notification.create({
       data: {
         type: input.type,
         title: input.title,
@@ -22,7 +23,9 @@ async function createNotification(input: CreateNotificationInput) {
         recipientId: input.recipientId ?? null,
         actorId: input.actorId ?? null,
       },
+      select: { id: true, title: true, body: true, link: true },
     });
+    await sendPushNotification(notification, input.recipientId ?? null);
   } catch (error) {
     console.error("Erreur lors de la création de la notification:", error);
   }

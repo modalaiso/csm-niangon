@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { getInfoPosts } from "@/app/actions/posts";
 import { InfoExplorer } from "@/components/infos/info-explorer";
 
@@ -7,6 +8,8 @@ export const metadata = {
 };
 
 export default async function InfosPage() {
+  await connection();
+
   const { posts, total } = await getInfoPosts({ limit: 20, offset: 0 });
 
   return (

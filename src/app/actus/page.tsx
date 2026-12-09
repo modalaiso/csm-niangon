@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { getActuPosts, getPostTagsByType } from "@/app/actions/posts";
 import { ActuExplorer } from "@/components/actus/actu-explorer";
 
@@ -7,6 +8,8 @@ export const metadata = {
 };
 
 export default async function ActusPage() {
+  await connection();
+
   const [{ posts, total }, availableTags] = await Promise.all([
     getActuPosts({ limit: 20, offset: 0 }),
     getPostTagsByType("ACTU"),

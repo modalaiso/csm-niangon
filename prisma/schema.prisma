@@ -90,6 +90,7 @@ model User {
   notificationsReceived Notification[]     @relation("NotificationRecipient")
   notificationsActed    Notification[]     @relation("NotificationActor")
   notificationReads     NotificationRead[]
+  pushSubscriptions     PushSubscription[]
 
   @@index([email])
   @@index([username])
@@ -399,6 +400,19 @@ model NotificationRead {
   @@unique([notificationId, userId])
   @@index([userId])
   @@index([notificationId])
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  endpoint  String   @unique @db.Text
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model AboutContent {
