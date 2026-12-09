@@ -32,7 +32,7 @@ function Card(
   props: Readonly<{ title: string; hint?: string; children: ReactNode }>,
 ) {
   return (
-    <section className="rounded-2xl border border-border bg-background p-5">
+    <section className="rounded-2xl border border-border/70 bg-card/80 p-5 shadow-[0_18px_50px_rgba(0,0,0,.14)]">
       <h2 className="text-sm font-semibold text-foreground">{props.title}</h2>
       {props.hint && (
         <p className="mt-1 text-xs text-muted-foreground">{props.hint}</p>

@@ -99,7 +99,7 @@ export function ModerationKeywordsPanel() {
   };
 
   return (
-    <div className="rounded-xl border border-border bg-background p-4 sm:p-5">
+    <div className="rounded-2xl border border-border/70 bg-card/80 p-4 shadow-[0_18px_50px_rgba(0,0,0,.14)] sm:p-5">
       <h2 className="text-sm font-semibold text-foreground">
         Mots-clés surveillés
       </h2>
@@ -186,7 +186,7 @@ export function ModerationKeywordsPanel() {
                         "mt-0.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold",
                         k.action === "AUTO_DELETE"
                           ? "bg-destructive/10 text-destructive"
-                          : "bg-amber-100 text-amber-700",
+                          : "bg-amber-400/10 text-amber-300",
                       )}
                     >
                       {k.action === "AUTO_DELETE"

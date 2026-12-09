@@ -13,9 +13,15 @@ const TYPE_BADGES: Record<string, { label: string; className: string }> = {
     label: "Auto-supprimé",
     className: "bg-destructive/10 text-destructive",
   },
-  FLAGGED: { label: "Signalé", className: "bg-amber-100 text-amber-700" },
+  FLAGGED: {
+    label: "Signalé",
+    className: "bg-amber-400/10 text-amber-300",
+  },
   APPROVED: { label: "Approuvé", className: "bg-primary/10 text-foreground" },
-  REJECTED: { label: "Rejeté", className: "bg-slate-100 text-slate-600" },
+  REJECTED: {
+    label: "Rejeté",
+    className: "bg-slate-400/10 text-slate-300",
+  },
 };
 
 function formatDate(date: Date): string {
@@ -79,12 +85,12 @@ export function ModerationLogList() {
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-background">
+    <div className="overflow-hidden rounded-2xl border border-border/70 bg-card/80 shadow-[0_18px_50px_rgba(0,0,0,.14)]">
       <ul className="divide-y divide-border">
         {logs.map((log) => {
           const badge = TYPE_BADGES[log.type] ?? {
             label: log.type,
-            className: "bg-gray-100 text-gray-600",
+            className: "bg-muted text-muted-foreground",
           };
           return (
             <li key={log.id} className="px-4 py-3">

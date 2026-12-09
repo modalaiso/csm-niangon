@@ -191,7 +191,7 @@ export function AdminCommentsTable() {
         <td className="max-w-70 px-4 py-3">
           <p className="line-clamp-2 text-foreground">{row.content}</p>
           {row.flaggedKeyword && (
-            <span className="mt-1 inline-block rounded-md bg-rose-100 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
+            <span className="mt-1 inline-block rounded-md bg-rose-400/10 px-2 py-0.5 text-[10px] font-semibold text-rose-300">
               mot-clé : {row.flaggedKeyword}
             </span>
           )}
@@ -212,7 +212,7 @@ export function AdminCommentsTable() {
             className={cn(
               "rounded-md px-2 py-1 text-[11px] font-medium",
               row.isHidden
-                ? "bg-slate-100 text-slate-600"
+                ? "bg-slate-400/10 text-slate-300"
                 : "bg-primary/10 text-foreground",
             )}
           >
@@ -264,7 +264,7 @@ export function AdminCommentsTable() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 rounded-xl border border-border bg-background p-3 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-3 rounded-2xl border border-border/70 bg-card/80 p-3 shadow-[0_12px_35px_rgba(0,0,0,.12)] sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -311,7 +311,7 @@ export function AdminCommentsTable() {
 
       {error && <p className="mb-3 text-sm text-destructive">{error}</p>}
 
-      <div className="overflow-x-auto rounded-xl border border-border bg-background">
+      <div className="overflow-x-auto rounded-2xl border border-border/70 bg-card/80 shadow-[0_18px_50px_rgba(0,0,0,.14)]">
         <table className="w-full min-w-225 text-left text-sm">
           <thead>
             <tr className="border-b border-border bg-muted/50 text-xs font-semibold uppercase tracking-wide text-muted-foreground">

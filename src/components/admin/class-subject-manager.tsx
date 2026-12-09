@@ -136,7 +136,7 @@ export function ClassSubjectManager(props: Readonly<ClassSubjectManagerProps>) {
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       {/* Classes */}
-      <div className="rounded-xl border border-border bg-background p-5 sm:p-6">
+      <div className="rounded-2xl border border-border/70 bg-card/80 p-5 shadow-[0_18px_50px_rgba(0,0,0,.14)] sm:p-6">
         <h2 className="text-base font-semibold text-foreground">Classes</h2>
         <p className="mt-1 text-xs text-muted-foreground">
           Créez une classe, puis modifiez son emploi du temps depuis la liste
@@ -270,7 +270,7 @@ export function ClassSubjectManager(props: Readonly<ClassSubjectManagerProps>) {
       </div>
 
       {/* Matières */}
-      <div className="rounded-xl border border-border bg-background p-5 sm:p-6">
+      <div className="rounded-2xl border border-border/70 bg-card/80 p-5 shadow-[0_18px_50px_rgba(0,0,0,.14)] sm:p-6">
         <h2 className="text-base font-semibold text-foreground">Matières</h2>
         <p className="mt-1 text-xs text-muted-foreground">
           La liste des matières disponibles pour remplir les emplois du temps.

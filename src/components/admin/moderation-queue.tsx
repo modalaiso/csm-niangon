@@ -93,7 +93,7 @@ export function ModerationQueue() {
       {comments.map((comment) => (
         <li
           key={comment.id}
-          className="rounded-xl border border-amber-200 bg-amber-50/40 p-4"
+          className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Link
@@ -114,7 +114,7 @@ export function ModerationQueue() {
               Par {comment.author.prenom} {comment.author.nom}
             </span>
             {comment.flaggedKeyword && (
-              <span className="rounded-md bg-amber-200/70 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+              <span className="rounded-md bg-amber-400/10 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
                 mot-clé : {comment.flaggedKeyword}
               </span>
             )}
