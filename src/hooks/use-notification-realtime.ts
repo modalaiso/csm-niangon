@@ -3,6 +3,8 @@
 import { useEffect, useRef } from "react";
 import { createClient } from "@/utils/supabase/client";
 
+let channelSequence = 0;
+
 export function useNotificationRealtime(
   userId: string,
   source: "bell" | "page",
@@ -17,7 +19,7 @@ export function useNotificationRealtime(
   useEffect(() => {
     const supabase = createClient();
     const channel = supabase
-      .channel(`notifications:${userId}:${source}`)
+      .channel(`notifications:${userId}:${source}:${++channelSequence}`)
       .on(
         "postgres_changes",
         {
