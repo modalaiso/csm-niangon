@@ -62,20 +62,23 @@ enum NotificationType {
 }
 
 model User {
-  id            String   @id @default(cuid())
-  email         String   @unique
-  nom           String
-  prenom        String
-  username      String   @unique
-  classe        String
-  schoolClassId String?
-  matricule     String?  @unique
-  telephone     String?
-  role          Role     @default(USER)
-  bio           String?
-  avatar        String?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id                  String    @id @default(cuid())
+  email               String    @unique
+  nom                 String
+  prenom              String
+  username            String    @unique
+  classe              String
+  schoolClassId       String?
+  matricule           String?   @unique
+  telephone           String?
+  smsEnabled          Boolean   @default(false)
+  smsConsentAt        DateTime?
+  telephoneVerifiedAt DateTime?
+  role                Role      @default(USER)
+  bio                 String?
+  avatar              String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
   posts                     Post[]
   comments                  Comment[]
@@ -88,10 +91,19 @@ model User {
   auditLogs                 AuditLog[]
   schoolClass               SchoolClass?        @relation(fields: [schoolClassId], references: [id], onDelete: SetNull)
 
-  notificationsReceived Notification[]     @relation("NotificationRecipient")
-  notificationsActed    Notification[]     @relation("NotificationActor")
+  notificationsReceived Notification[]         @relation("NotificationRecipient")
+  notificationsActed    Notification[]         @relation("NotificationActor")
   notificationReads     NotificationRead[]
   pushSubscriptions     PushSubscription[]
+  smsParentContacts     SmsParentContact[]     @relation("SmsParentAccount")
+  smsParentCreated      SmsParentContact[]     @relation("SmsParentCreator")
+  smsCampaignsCreated   SmsCampaign[]          @relation("SmsCampaignCreator")
+  smsAuditActions       SmsAuditLog[]          @relation("SmsAuditActor")
+  smsPreferences        SmsUserPreference[]
+  smsPhoneChallenges    SmsPhoneChallenge[]    @relation("SmsUserChallenge")
+  importedSmsStudents   SmsStudent[]           @relation("SmsStudentAccount")
+  smsRecipients         SmsCampaignRecipient[]
+  smsImportBatches      SmsImportBatch[]             @relation("SmsImportCreator")
 
   @@index([email])
   @@index([username])
@@ -119,10 +131,11 @@ model Post {
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
 
-  author      User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  comments    Comment[]
-  likes       Like[]
-  postViews   PostView[]
+  author       User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  comments     Comment[]
+  likes        Like[]
+  postViews    PostView[]
+  smsCampaigns SmsCampaign[]
 
   @@index([slug])
   @@index([authorId])
@@ -221,13 +234,13 @@ model VisitLog {
 }
 
 model AnalyticsEvent {
-  id        String   @id @default(cuid())
-  name      String
-  path      String
-  sessionId String
-  userId    String?
+  id         String   @id @default(cuid())
+  name       String
+  path       String
+  sessionId  String
+  userId     String?
   properties Json?
-  createdAt DateTime @default(now())
+  createdAt  DateTime @default(now())
 
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
@@ -238,13 +251,13 @@ model AnalyticsEvent {
 }
 
 model ModerationKeyword {
-  id        String            @id @default(cuid())
-  phrase    String            @unique
-  action    ModerationAction  @default(AUTO_DELETE)
-  isActive  Boolean           @default(true)
+  id        String           @id @default(cuid())
+  phrase    String           @unique
+  action    ModerationAction @default(AUTO_DELETE)
+  isActive  Boolean          @default(true)
   createdBy String?
-  createdAt DateTime          @default(now())
-  updatedAt DateTime          @updatedAt
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
 
   creator User? @relation("KeywordCreator", fields: [createdBy], references: [id], onDelete: SetNull)
 
@@ -326,8 +339,9 @@ model SchoolClass {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  rows  ScheduleRow[]
-  users User[]
+  rows        ScheduleRow[]
+  users       User[]
+  smsStudents SmsStudent[]
 
   @@index([level])
 }
@@ -380,8 +394,8 @@ model Notification {
   actorId     String?
   createdAt   DateTime         @default(now())
 
-  recipient User? @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
-  actor     User? @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+  recipient User?              @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  actor     User?              @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
   reads     NotificationRead[]
 
   @@index([recipientId])
@@ -414,6 +428,331 @@ model PushSubscription {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+enum SmsAudienceType {
+  ALL_PARENTS
+  ALL_STUDENTS
+  CLASS
+  GROUP
+  STUDENT_PARENTS
+  TARGETED_USERS
+  MANUAL
+}
+
+enum SmsNotificationCategory {
+  NEWS
+  ANNOUNCEMENT
+  IMPORTANT_INFO
+  OFFICIAL_COMMUNIQUE
+  SCHEDULE_CHANGE
+  SCHOOL_CALENDAR
+  URGENT
+  RESULTS
+  ACCOUNT_SECURITY
+}
+
+enum SmsCampaignStatus {
+  DRAFT
+  WAITING
+  RUNNING
+  COMPLETED
+  PARTIAL
+  FAILED
+  CANCELLED
+}
+
+enum SmsRecipientStatus {
+  QUEUED
+  SENDING
+  SENT
+  FAILED
+  UNCERTAIN
+  CANCELLED
+  INVALID
+}
+
+enum SmsParentRelation {
+  FATHER
+  MOTHER
+  GUARDIAN
+  OTHER
+}
+
+enum SmsVerificationStatus {
+  UNVERIFIED
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+model SmsParentContact {
+  id              String                @id @default(cuid())
+  displayName     String?
+  originalPhone   String
+  normalizedPhone String
+  relation        SmsParentRelation     @default(OTHER)
+  smsEnabled      Boolean               @default(false)
+  consentAt       DateTime?
+  verification    SmsVerificationStatus @default(UNVERIFIED)
+  verifiedAt      DateTime?
+  userId          String?
+  createdById     String?
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+
+  user               User?                  @relation("SmsParentAccount", fields: [userId], references: [id], onDelete: SetNull)
+  createdBy          User?                  @relation("SmsParentCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  students           SmsParentStudent[]
+  campaignRecipients SmsCampaignRecipient[]
+  challenges         SmsPhoneChallenge[]    @relation("SmsContactChallenge")
+  preferences        SmsContactPreference[]
+
+  @@index([userId])
+  @@index([normalizedPhone])
+  @@index([smsEnabled])
+  @@index([verification])
+}
+
+model SmsStudent {
+  id            String   @id @default(cuid())
+  displayName   String
+  className     String
+  schoolClassId String?
+  accountUserId String?  @unique
+  createdById   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  schoolClass SchoolClass?       @relation(fields: [schoolClassId], references: [id], onDelete: SetNull)
+  accountUser User?              @relation("SmsStudentAccount", fields: [accountUserId], references: [id], onDelete: SetNull)
+  parents     SmsParentStudent[]
+
+  @@index([className])
+  @@index([schoolClassId])
+  @@index([displayName])
+}
+
+model SmsParentStudent {
+  parentContactId String
+  studentId       String
+  relation        SmsParentRelation @default(OTHER)
+  smsEnabled      Boolean           @default(true)
+  createdAt       DateTime          @default(now())
+
+  parentContact SmsParentContact @relation(fields: [parentContactId], references: [id], onDelete: Cascade)
+  student       SmsStudent       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@id([parentContactId, studentId])
+  @@index([studentId])
+}
+
+model SmsCampaign {
+  id                String                   @id @default(cuid())
+  postId            String?
+  title             String
+  establishmentId   String?
+  content           String                   @db.Text
+  audienceType      SmsAudienceType
+  automatedCategory SmsNotificationCategory?
+  audienceIds       String[]                 @default([])
+  status            SmsCampaignStatus        @default(DRAFT)
+  idempotencyKey    String                   @unique
+  selectedCount     Int                      @default(0)
+  uniqueCount       Int                      @default(0)
+  sentCount         Int                      @default(0)
+  successCount      Int                      @default(0)
+  failedCount       Int                      @default(0)
+  uncertainCount    Int                      @default(0)
+  invalidCount      Int                      @default(0)
+  scheduledAt       DateTime?
+  startedAt         DateTime?
+  completedAt       DateTime?
+  createdById       String
+  createdAt         DateTime                 @default(now())
+  updatedAt         DateTime                 @updatedAt
+
+  post       Post?                  @relation(fields: [postId], references: [id], onDelete: SetNull)
+  createdBy  User                   @relation("SmsCampaignCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  recipients SmsCampaignRecipient[]
+  logs       SmsSendLog[]
+
+  @@index([postId])
+  @@index([status])
+  @@index([createdById])
+  @@index([createdAt])
+}
+
+model SmsCampaignRecipient {
+  id                String             @id @default(cuid())
+  campaignId        String
+  parentContactId   String?
+  userId            String?
+  phoneOriginal     String
+  normalizedPhone   String?
+  status            SmsRecipientStatus @default(QUEUED)
+  attempts          Int                @default(0)
+  nextAttemptAt     DateTime?
+  providerMessageId String?
+  errorCode         String?
+  errorMessage      String?
+  sentAt            DateTime?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  campaign      SmsCampaign       @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  parentContact SmsParentContact? @relation(fields: [parentContactId], references: [id], onDelete: SetNull)
+  user          User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  logs          SmsSendLog[]
+
+  @@unique([campaignId, normalizedPhone])
+  @@index([campaignId, status])
+  @@index([status, nextAttemptAt])
+  @@index([userId])
+}
+
+model SmsSendLog {
+  id                String             @id @default(cuid())
+  campaignId        String
+  recipientId       String?
+  normalizedPhone   String
+  status            SmsRecipientStatus
+  providerStatus    String?
+  httpStatus        Int?
+  providerMessageId String?
+  errorCode         String?
+  errorMessage      String?            @db.Text
+  attempt           Int                @default(1)
+  createdAt         DateTime           @default(now())
+
+  campaign  SmsCampaign           @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  recipient SmsCampaignRecipient? @relation(fields: [recipientId], references: [id], onDelete: SetNull)
+
+  @@index([campaignId])
+  @@index([recipientId])
+  @@index([normalizedPhone])
+  @@index([createdAt])
+}
+
+model SmsProviderConfig {
+  id               String    @id @default("orange-ci")
+  provider         String    @default("ORANGE")
+  enabled          Boolean   @default(false)
+  senderAddress    String?
+  maxRatePerMinute Int       @default(300)
+  creditBalance    Int?
+  creditUpdatedAt  DateTime?
+  creditExpiresAt  DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([enabled])
+}
+
+model SmsNotificationSetting {
+  category  SmsNotificationCategory @id
+  enabled   Boolean                 @default(false)
+  updatedAt DateTime                @updatedAt
+}
+
+model SmsContactPreference {
+  contactId String
+  category  SmsNotificationCategory
+  enabled   Boolean                 @default(false)
+  updatedAt DateTime                @updatedAt
+
+  contact SmsParentContact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@id([contactId, category])
+  @@index([category, enabled])
+}
+
+model SmsUserPreference {
+  userId    String
+  category  SmsNotificationCategory
+  enabled   Boolean                 @default(false)
+  updatedAt DateTime                @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, category])
+  @@index([category, enabled])
+}
+
+model SmsPhoneChallenge {
+  id              String    @id @default(cuid())
+  userId          String?
+  contactId       String?
+  phoneNormalized String
+  codeHash        String
+  attempts        Int       @default(0)
+  expiresAt       DateTime
+  verifiedAt      DateTime?
+  createdAt       DateTime  @default(now())
+
+  user    User?             @relation("SmsUserChallenge", fields: [userId], references: [id], onDelete: Cascade)
+  contact SmsParentContact? @relation("SmsContactChallenge", fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@index([contactId, expiresAt])
+}
+
+model SmsImportBatch {
+  id             String   @id @default(cuid())
+  idempotencyKey String   @unique
+  createdById    String?
+  totalRows      Int      @default(0)
+  importedRows   Int      @default(0)
+  rejectedRows   Int      @default(0)
+  createdAt      DateTime @default(now())
+
+  createdBy User?          @relation("SmsImportCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  rows      SmsImportRow[]
+
+  @@index([createdAt])
+  @@index([createdById])
+}
+
+model SmsImportRow {
+  id              String   @id @default(cuid())
+  batchId         String
+  rowNumber       Int
+  studentName     String?
+  className       String?
+  parentName      String?
+  originalPhone   String?
+  relation        String?
+  normalizedPhone String?
+  errorReason     String?
+  createdAt       DateTime @default(now())
+
+  batch SmsImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@index([batchId, rowNumber])
+  @@index([normalizedPhone])
+}
+
+model SmsWorkerLease {
+  id          String    @id @default("orange-ci")
+  leaseId     String?
+  lockedUntil DateTime?
+  updatedAt   DateTime  @updatedAt
+}
+
+model SmsAuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  targetType String
+  targetId   String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation("SmsAuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId])
+  @@index([targetType, targetId])
+  @@index([createdAt])
 }
 
 model AboutContent {

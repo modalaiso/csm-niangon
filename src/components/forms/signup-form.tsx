@@ -26,6 +26,7 @@ const signupSchema = z
     classe: z.string().min(1, "La classe est requise"),
     matricule: z.string().optional(),
     telephone: z.string().optional(),
+    consentSms: z.boolean().optional(),
     email: z.email({ error: "Email invalide" }),
     password: z
       .string()
@@ -199,6 +200,18 @@ export function SignupForm(_props: Readonly<SignupFormProps>) {
             {...register("telephone")}
           />
         </div>
+
+        <label className="flex items-start gap-2 text-sm text-muted-foreground md:col-span-2">
+          <input
+            type="checkbox"
+            {...register("consentSms")}
+            className="mt-1 h-4 w-4 shrink-0 accent-primary"
+          />
+          <span>
+            J'accepte de recevoir par SMS les informations scolaires choisies.
+            Mon numéro devra être vérifié et je pourrai modifier mes préférences dans mon profil.
+          </span>
+        </label>
 
         <div className="space-y-2">
           <Label htmlFor="email">

@@ -7,6 +7,7 @@ import {
   captureServerException,
 } from "@/lib/posthog-server";
 import { prisma } from "@/lib/prisma";
+import { normalizeCotedIvoirePhone } from "@/lib/sms/phone";
 import { createClient } from "@/lib/supabase/server";
 
 // Schemas (matching the form schemas)
@@ -17,6 +18,7 @@ const signupSchema = z.object({
   classe: z.string().min(1),
   matricule: z.string().optional(),
   telephone: z.string().optional(),
+  consentSms: z.boolean().optional(),
   email: z.email(),
   password: z.string().min(8),
 });
@@ -89,6 +91,20 @@ export async function signup(input: z.infer<typeof signupSchema>) {
   const parsed = signupSchema.safeParse(input);
   if (!parsed.success) return { error: "Données d'inscription invalides" };
   const formData = parsed.data;
+  const telephone = formData.telephone?.trim() ?? "";
+  const normalizedTelephone = telephone
+    ? normalizeCotedIvoirePhone(telephone)
+    : null;
+  if (formData.consentSms && !telephone) {
+    return {
+      error: "Un numéro de téléphone est requis pour recevoir des SMS.",
+    };
+  }
+  if (normalizedTelephone && !normalizedTelephone.valid) {
+    return {
+      error: "Veuillez saisir un numéro ivoirien valide au format +225.",
+    };
+  }
 
   const supabase = await createClient();
 
@@ -145,7 +161,9 @@ export async function signup(input: z.infer<typeof signupSchema>) {
         username: formData.username,
         classe: formData.classe,
         matricule: formData.matricule?.trim() || null,
-        telephone: formData.telephone?.trim() || null,
+        telephone: telephone || null,
+        smsConsentAt: formData.consentSms ? new Date() : null,
+        smsEnabled: false,
         role: "USER",
       },
     });

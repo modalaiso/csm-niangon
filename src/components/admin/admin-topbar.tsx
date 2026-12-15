@@ -77,6 +77,10 @@ const GROUPS: NavigationGroup[] = [
     label: "Administration",
     items: [{ href: "/admin/users", label: "Utilisateurs", Icon: Users }],
   },
+  {
+    label: "Communication",
+    items: [{ href: "/admin/sms", label: "SMS", Icon: MessageCircle }],
+  },
 ];
 
 function AdminLink({

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import type { SmsNotificationCategory } from "@prisma/client";
 import {
   captureServerEvent,
   captureServerException,
@@ -16,6 +17,11 @@ export interface MyProfile {
   username: string;
   classe: string;
   matricule: string | null;
+  telephone: string | null;
+  smsEnabled: boolean;
+  smsConsentAt: Date | null;
+  telephoneVerifiedAt: Date | null;
+  smsPreferences: SmsNotificationCategory[];
   bio: string | null;
   avatar: string | null;
   role: string;
@@ -49,6 +55,14 @@ export async function getMyProfile(): Promise<
       username: true,
       classe: true,
       matricule: true,
+      telephone: true,
+      smsEnabled: true,
+      smsConsentAt: true,
+      telephoneVerifiedAt: true,
+      smsPreferences: {
+        where: { enabled: true },
+        select: { category: true },
+      },
       bio: true,
       avatar: true,
       role: true,
@@ -57,7 +71,10 @@ export async function getMyProfile(): Promise<
   });
 
   if (!dbUser) return { error: "auth_required" };
-  return dbUser;
+  return {
+    ...dbUser,
+    smsPreferences: dbUser.smsPreferences.map(({ category }) => category),
+  };
 }
 
 export interface UpdateProfileInput {

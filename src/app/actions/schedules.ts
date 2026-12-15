@@ -13,6 +13,7 @@ import {
   scheduleTimesOverlap,
   WEEKDAYS,
 } from "@/lib/schedules";
+import { queueSmsForPublishedSchedule } from "@/lib/sms/campaigns";
 
 /* --------------------------------- Types --------------------------------- */
 
@@ -603,6 +604,16 @@ export async function setSchedulePublished(
     );
 
     if ("error" in result) return result;
+    if (published) {
+      try {
+        await queueSmsForPublishedSchedule(classId, auth.user.id);
+      } catch (error) {
+        console.error(
+          "Erreur lors de la mise en file SMS de l'emploi du temps:",
+          error,
+        );
+      }
+    }
     revalidatePath("/admin/schedules");
     revalidatePath(`/admin/schedules/${classId}`);
     revalidatePath("/emplois-du-temps");

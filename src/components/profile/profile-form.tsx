@@ -10,6 +10,11 @@ import {
   type MyProfile,
   updateMyProfile,
 } from "@/app/actions/profile";
+import {
+  requestMySmsVerification,
+  updateMySmsSettings,
+  verifyMySmsPhone,
+} from "@/app/actions/sms";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,6 +25,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  SMS_CATEGORY_LABELS,
+  SMS_NOTIFICATION_CATEGORIES,
+} from "@/lib/sms/constants";
 
 interface ProfileFormProps {
   profile: MyProfile;
@@ -51,11 +60,24 @@ export function ProfileForm(props: Readonly<ProfileFormProps>) {
   const [classe, setClasse] = useState(props.profile.classe);
   const [matricule, setMatricule] = useState(props.profile.matricule ?? "");
   const [email, setEmail] = useState(props.profile.email);
+  const [smsTelephone, setSmsTelephone] = useState(
+    props.profile.telephone ?? "",
+  );
+  const [receiveSms, setReceiveSms] = useState(
+    Boolean(props.profile.smsConsentAt),
+  );
+  const [smsCategories, setSmsCategories] = useState(
+    props.profile.smsPreferences,
+  );
+  const [smsCode, setSmsCode] = useState("");
+  const [smsMessage, setSmsMessage] = useState<string | null>(null);
+  const [smsError, setSmsError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   const [isDeleting, startDeleteTransition] = useTransition();
+  const [isSmsPending, startSmsTransition] = useTransition();
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [confirmText, setConfirmText] = useState("");
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -85,6 +107,78 @@ export function ProfileForm(props: Readonly<ProfileFormProps>) {
         return;
       }
       setSuccess(true);
+      router.refresh();
+    });
+  };
+
+  const saveSmsSettings = () => {
+    setSmsError(null);
+    setSmsMessage(null);
+    startSmsTransition(async () => {
+      const result = await updateMySmsSettings({
+        telephone: smsTelephone,
+        receiveSms,
+        categories: smsCategories,
+      });
+      if ("error" in result) {
+        setSmsError(
+          result.error === "phone_required"
+            ? "Saisissez un numéro avant d'activer les SMS."
+            : result.error === "wrong_country" ||
+                result.error === "incomplete" ||
+                result.error === "invalid_format"
+              ? "Saisissez un numéro ivoirien valide au format +225."
+              : "Impossible d'enregistrer les préférences SMS.",
+        );
+        return;
+      }
+      setSmsMessage(
+        result.requiresVerification
+          ? "Préférences enregistrées. Vérifiez le numéro pour activer les envois."
+          : receiveSms
+            ? "Préférences enregistrées."
+          : "Réception des SMS désactivée.",
+      );
+      router.refresh();
+    });
+  };
+
+  const requestSmsCode = () => {
+    setSmsError(null);
+    setSmsMessage(null);
+    startSmsTransition(async () => {
+      const result = await requestMySmsVerification();
+      if ("error" in result) {
+        setSmsError(
+          result.error === "already_verified"
+            ? "Ce numéro est déjà vérifié."
+            : result.error === "consent_required"
+              ? "Activez d'abord votre consentement SMS."
+              : result.error === "phone_required"
+                ? "Enregistrez d'abord un numéro valide."
+                : "Le code n'a pas pu être envoyé. Vérifiez la configuration Orange.",
+        );
+        return;
+      }
+      setSmsMessage("Code envoyé. Il expire dans 10 minutes.");
+    });
+  };
+
+  const verifySmsCode = () => {
+    setSmsError(null);
+    setSmsMessage(null);
+    startSmsTransition(async () => {
+      const result = await verifyMySmsPhone(smsCode);
+      if ("error" in result) {
+        setSmsError(
+          result.error === "verification_failed"
+            ? "Code incorrect ou expiré."
+            : "Impossible de vérifier le numéro.",
+        );
+        return;
+      }
+      setSmsCode("");
+      setSmsMessage("Numéro vérifié; les catégories sélectionnées sont activées.");
       router.refresh();
     });
   };
@@ -209,6 +303,117 @@ export function ProfileForm(props: Readonly<ProfileFormProps>) {
           Enregistrer les modifications
         </Button>
       </form>
+
+      <section className="space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-6">
+        <div>
+          <h2 className="font-semibold text-foreground">Téléphone et notifications SMS</h2>
+          <p className="mt-1 text-sm leading-6 text-muted-foreground">
+            Votre numéro de compte peut recevoir les informations scolaires, indépendamment des contacts rattachés aux élèves. Le numéro doit être vérifié et chaque catégorie reste configurable.
+          </p>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="sms-telephone">Numéro de téléphone</Label>
+          <Input
+            id="sms-telephone"
+            type="tel"
+            value={smsTelephone}
+            onChange={(event) => setSmsTelephone(event.target.value)}
+            placeholder="+225 07 00 00 00 00"
+            className="bg-muted/70"
+          />
+        </div>
+        <label className="flex items-start gap-2 text-sm text-muted-foreground">
+          <input
+            type="checkbox"
+            checked={receiveSms}
+            onChange={(event) => {
+              const enabled = event.target.checked;
+              setReceiveSms(enabled);
+              if (!enabled) setSmsCategories([]);
+            }}
+            className="mt-1 h-4 w-4 accent-primary"
+          />
+          J'accepte de recevoir des SMS scolaires. Je peux retirer ce consentement à tout moment.
+        </label>
+        <fieldset className="grid gap-2 sm:grid-cols-2">
+          <legend className="mb-2 text-sm font-medium">Catégories de notifications</legend>
+          {SMS_NOTIFICATION_CATEGORIES.map((category) => (
+            <label key={category} className="flex items-center gap-2 text-sm text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={smsCategories.includes(category)}
+                disabled={!receiveSms}
+                onChange={(event) =>
+                  setSmsCategories((current) =>
+                    event.target.checked
+                      ? [...new Set([...current, category])]
+                      : current.filter((value) => value !== category),
+                  )
+                }
+                className="h-4 w-4 accent-primary"
+              />
+              {SMS_CATEGORY_LABELS[category]}
+            </label>
+          ))}
+        </fieldset>
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+              props.profile.telephoneVerifiedAt
+                ? "bg-emerald-500/10 text-emerald-700"
+                : "bg-amber-500/10 text-amber-700"
+            }`}
+          >
+            {props.profile.telephoneVerifiedAt
+              ? "Numéro vérifié"
+              : "Numéro non vérifié"}
+          </span>
+          {receiveSms && !props.profile.telephoneVerifiedAt && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={
+                isSmsPending ||
+                !smsTelephone.trim() ||
+                smsTelephone.trim() !== (props.profile.telephone ?? "")
+              }
+              onClick={requestSmsCode}
+            >
+              Envoyer un code
+            </Button>
+          )}
+        </div>
+        {receiveSms && !props.profile.telephoneVerifiedAt && (
+          <div className="flex max-w-sm gap-2">
+            <Input
+              value={smsCode}
+              onChange={(event) =>
+                setSmsCode(event.target.value.replace(/\D/g, "").slice(0, 6))
+              }
+              inputMode="numeric"
+              maxLength={6}
+              placeholder="Code à 6 chiffres"
+            />
+            <Button
+              type="button"
+              disabled={isSmsPending || smsCode.length !== 6}
+              onClick={verifySmsCode}
+            >
+              Vérifier
+            </Button>
+          </div>
+        )}
+        {smsError && <p role="alert" className="text-sm text-destructive">{smsError}</p>}
+        {smsMessage && <p role="status" className="text-sm text-primary">{smsMessage}</p>}
+        <Button
+          type="button"
+          onClick={saveSmsSettings}
+          disabled={isSmsPending}
+          variant="outline"
+        >
+          Enregistrer les préférences SMS
+        </Button>
+      </section>
 
       {/* Se déconnecter */}
       <button
