@@ -27,10 +27,10 @@ CREATE TABLE "SmsParentContact" (
     "displayName" TEXT,
     "originalPhone" TEXT NOT NULL,
     "normalizedPhone" TEXT NOT NULL,
-    "relation" "SmsParentRelation" NOT NULL DEFAULT 'OTHER',
+    "relation" "SmsParentRelation" NOT NULL,
     "smsEnabled" BOOLEAN NOT NULL DEFAULT false,
     "consentAt" TIMESTAMP(3),
-    "verification" "SmsVerificationStatus" NOT NULL DEFAULT 'UNVERIFIED',
+    "verification" "SmsVerificationStatus" NOT NULL,
     "verifiedAt" TIMESTAMP(3),
     "userId" TEXT,
     "createdById" TEXT,
@@ -58,7 +58,7 @@ CREATE TABLE "SmsStudent" (
 CREATE TABLE "SmsParentStudent" (
     "parentContactId" TEXT NOT NULL,
     "studentId" TEXT NOT NULL,
-    "relation" "SmsParentRelation" NOT NULL DEFAULT 'OTHER',
+    "relation" "SmsParentRelation" NOT NULL,
     "smsEnabled" BOOLEAN NOT NULL DEFAULT true,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -75,7 +75,7 @@ CREATE TABLE "SmsCampaign" (
     "audienceType" "SmsAudienceType" NOT NULL,
     "automatedCategory" "SmsNotificationCategory",
     "audienceIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
-    "status" "SmsCampaignStatus" NOT NULL DEFAULT 'DRAFT',
+    "status" "SmsCampaignStatus" NOT NULL,
     "idempotencyKey" TEXT NOT NULL,
     "selectedCount" INTEGER NOT NULL DEFAULT 0,
     "uniqueCount" INTEGER NOT NULL DEFAULT 0,
@@ -102,7 +102,7 @@ CREATE TABLE "SmsCampaignRecipient" (
     "userId" TEXT,
     "phoneOriginal" TEXT NOT NULL,
     "normalizedPhone" TEXT,
-    "status" "SmsRecipientStatus" NOT NULL DEFAULT 'QUEUED',
+    "status" "SmsRecipientStatus" NOT NULL,
     "attempts" INTEGER NOT NULL DEFAULT 0,
     "nextAttemptAt" TIMESTAMP(3),
     "providerMessageId" TEXT,
@@ -245,6 +245,28 @@ CREATE TABLE "SmsAuditLog" (
 
     CONSTRAINT "SmsAuditLog_pkey" PRIMARY KEY ("id")
 );
+
+DO $$
+DECLARE
+    default_spec record;
+BEGIN
+    FOR default_spec IN
+        SELECT * FROM (VALUES
+            ('SmsParentContact', 'relation', enum_last(NULL::"SmsParentRelation")::text),
+            ('SmsParentStudent', 'relation', enum_last(NULL::"SmsParentRelation")::text),
+            ('SmsParentContact', 'verification', enum_first(NULL::"SmsVerificationStatus")::text),
+            ('SmsCampaign', 'status', enum_first(NULL::"SmsCampaignStatus")::text),
+            ('SmsCampaignRecipient', 'status', enum_first(NULL::"SmsRecipientStatus")::text)
+        ) AS defaults(table_name, column_name, default_value)
+    LOOP
+        EXECUTE format(
+            'ALTER TABLE %I ALTER COLUMN %I SET DEFAULT %L',
+            default_spec.table_name,
+            default_spec.column_name,
+            default_spec.default_value
+        );
+    END LOOP;
+END $$;
 
 -- CreateIndex
 CREATE INDEX "SmsParentContact_userId_idx" ON "SmsParentContact"("userId");

@@ -45,6 +45,12 @@ function sameDay(first: Date, second: Date) {
   );
 }
 
+function getCalendarDateClass(isToday: boolean, isInMonth: boolean) {
+  if (isToday) return "bg-primary font-bold text-white";
+  if (isInMonth) return "text-foreground";
+  return "text-muted-foreground/50";
+}
+
 function dateAtDay(month: Date, day: number) {
   return new Date(month.getFullYear(), month.getMonth(), day, 12);
 }
@@ -304,13 +310,10 @@ export function DevoirsCalendar() {
                       }`}
                     >
                       <span
-                        className={`flex h-7 w-7 items-center justify-center rounded-full text-xs ${
-                          sameDay(date, today)
-                            ? "bg-primary font-bold text-white"
-                            : inMonth
-                              ? "text-foreground"
-                              : "text-muted-foreground/50"
-                        }`}
+                        className={`flex h-7 w-7 items-center justify-center rounded-full text-xs ${getCalendarDateClass(
+                          sameDay(date, today),
+                          inMonth,
+                        )}`}
                       >
                         {date.getDate()}
                       </span>

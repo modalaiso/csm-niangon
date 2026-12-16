@@ -53,6 +53,12 @@ function canAccessPath(role: Role, href: string) {
   return role === "ADMIN";
 }
 
+function getRoleLabel(role: Role) {
+  if (role === "ADMIN") return "Administrateur";
+  if (role === "WRITER") return "Rédacteur";
+  return "Modérateur";
+}
+
 const GROUPS: NavigationGroup[] = [
   {
     label: "Contenus",
@@ -208,11 +214,7 @@ export function AdminTopbar({ user }: Readonly<AdminTopbarProps>) {
               {user.prenom} {user.nom}
             </span>
             <span className="mt-1 block text-[11px] text-muted-foreground">
-              {user.role === "ADMIN"
-                ? "Administrateur"
-                : user.role === "WRITER"
-                  ? "Rédacteur"
-                  : "Modérateur"}
+              {getRoleLabel(user.role)}
             </span>
           </span>
           <ProfileMenu

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { SignupForm } from "@/components/forms/signup-form";
 
-export default async function SignupPage() {
+export default function SignupPage() {
   return (
     <div
       className="min-h-screen flex flex-col items-center bg-cover bg-center p-4"

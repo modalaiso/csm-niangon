@@ -1,26 +1,5 @@
 "use client";
 
-import {
-  AlertTriangle,
-  CheckCircle2,
-  ChevronRight,
-  CircleHelp,
-  Clock3,
-  LoaderCircle,
-  MessageSquareText,
-  Plus,
-  RefreshCw,
-  Search,
-  Send,
-  Settings2,
-  ShieldCheck,
-  Trash2,
-  Upload,
-  Users,
-  XCircle,
-} from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState, useTransition } from "react";
 import type {
   SmsAudienceType,
   SmsCampaignStatus,
@@ -29,6 +8,25 @@ import type {
   SmsRecipientStatus,
   SmsVerificationStatus,
 } from "@prisma/client";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ChevronRight,
+  CircleHelp,
+  LoaderCircle,
+  MessageSquareText,
+  Plus,
+  RefreshCw,
+  Search,
+  Send,
+  Settings2,
+  Trash2,
+  Upload,
+  Users,
+  XCircle,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useMemo, useRef, useState, useTransition } from "react";
 import {
   cancelSmsCampaign,
   commitSmsImport,
@@ -129,6 +127,65 @@ type ImportPreviewRow = ImportRow & {
   warning: string | null;
 };
 
+type SelectionOption = { id: string; label: string };
+
+function getSelectionValues(
+  audienceType: SmsAudienceType,
+  classes: ClassOption[],
+  students: StudentOption[],
+  users: UserOption[],
+): SelectionOption[] {
+  if (audienceType === "CLASS") {
+    return classes.map((item) => ({
+      id: item.id,
+      label: item.level ? `${item.name} — ${item.level}` : item.name,
+    }));
+  }
+  if (audienceType === "GROUP" || audienceType === "STUDENT_PARENTS") {
+    return students.map((item) => ({
+      id: item.id,
+      label: `${item.displayName} — ${item.className}`,
+    }));
+  }
+  return users.map((item) => ({
+    id: item.id,
+    label: `${item.prenom} ${item.nom} — ${item.classe}`,
+  }));
+}
+
+function getAudienceSelectionLabel(audienceType: SmsAudienceType) {
+  if (audienceType === "CLASS") {
+    return "Classes concernées (sélection multiple)";
+  }
+  if (audienceType === "TARGETED_USERS") {
+    return "Utilisateurs ayant activé les SMS";
+  }
+  return "Élèves concernés (sélection multiple)";
+}
+
+function getContactSaveErrorMessage(error?: string) {
+  if (error === "duplicate") return "Impossible d'enregistrer le contact.";
+  if (error === "incomplete") {
+    return "Le numéro ivoirien est incomplet ou invalide.";
+  }
+  if (error === "wrong_country") {
+    return "Seuls les numéros +225 sont pris en charge.";
+  }
+  return "Vérifiez les informations du contact.";
+}
+
+function getContactVerificationLabel(verification: SmsVerificationStatus) {
+  if (verification === "VERIFIED") return "Vérifié";
+  if (verification === "PENDING") return "Vérification en attente";
+  return "Non vérifié";
+}
+
+function getContactSaveButtonLabel(pending: boolean, editing: boolean) {
+  if (pending) return "Enregistrement…";
+  if (editing) return "Enregistrer";
+  return "Ajouter le contact";
+}
+
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: "overview", label: "Vue générale" },
   { id: "campaigns", label: "Campagnes" },
@@ -213,12 +270,7 @@ function parseRelation(value: string): SmsParentRelation {
   return "OTHER";
 }
 
-function parseCsv(text: string): ImportRow[] {
-  const delimiter =
-    (text.split(/\r?\n/, 1)[0].match(/;/g)?.length ?? 0) >
-    (text.split(/\r?\n/, 1)[0].match(/,/g)?.length ?? 0)
-      ? ";"
-      : ",";
+function parseDelimitedRows(text: string, delimiter: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let value = "";
@@ -246,7 +298,18 @@ function parseCsv(text: string): ImportRow[] {
   }
   row.push(value.trim());
   if (row.some(Boolean)) rows.push(row);
-  if (rows.length < 2) throw new Error("Le CSV doit contenir un en-tête et au moins une ligne.");
+  return rows;
+}
+
+function parseCsv(text: string): ImportRow[] {
+  const firstLine = text.split(/\r?\n/, 1)[0] ?? "";
+  const delimiter =
+    (firstLine.match(/;/g)?.length ?? 0) > (firstLine.match(/,/g)?.length ?? 0)
+      ? ";"
+      : ",";
+  const rows = parseDelimitedRows(text, delimiter);
+  if (rows.length < 2)
+    throw new Error("Le CSV doit contenir un en-tête et au moins une ligne.");
 
   const normalizeHeader = (header: string) =>
     header
@@ -257,13 +320,35 @@ function parseCsv(text: string): ImportRow[] {
   const headers = rows[0].map(normalizeHeader);
   const column = (options: string[]) =>
     headers.findIndex((header) => options.includes(header));
-  const studentIndex = column(["nomeleve", "eleve", "student", "studentname", "nomdeleve"]);
+  const studentIndex = column([
+    "nomeleve",
+    "eleve",
+    "student",
+    "studentname",
+    "nomdeleve",
+  ]);
   const classIndex = column(["classe", "class", "className".toLowerCase()]);
-  const parentIndex = column(["nomparent", "parent", "responsable", "parentname"]);
-  const phoneIndex = column(["telephone", "phone", "numero", "numerodetelephone"]);
+  const parentIndex = column([
+    "nomparent",
+    "parent",
+    "responsable",
+    "parentname",
+  ]);
+  const phoneIndex = column([
+    "telephone",
+    "phone",
+    "numero",
+    "numerodetelephone",
+  ]);
   const relationIndex = column(["relation", "typerelation", "lien"]);
-  if ([studentIndex, classIndex, parentIndex, phoneIndex].some((index) => index < 0)) {
-    throw new Error("En-têtes attendus : nom_eleve, classe, nom_parent, telephone, relation.");
+  if (
+    [studentIndex, classIndex, parentIndex, phoneIndex].some(
+      (index) => index < 0,
+    )
+  ) {
+    throw new Error(
+      "En-têtes attendus : nom_eleve, classe, nom_parent, telephone, relation.",
+    );
   }
 
   return rows.slice(1).map((cells) => ({
@@ -295,7 +380,10 @@ function SelectionList({
       value={selected}
       onChange={(event) =>
         onChange(
-          Array.from(event.currentTarget.selectedOptions, (option) => option.value),
+          Array.from(
+            event.currentTarget.selectedOptions,
+            (option) => option.value,
+          ),
         )
       }
       className="min-h-28 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
@@ -342,8 +430,12 @@ export function SmsDashboard(props: Readonly<SmsDashboardProps>) {
   const [isPending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [creditBalance, setCreditBalance] = useState(props.provider.creditBalance);
-  const [creditExpiresAt, setCreditExpiresAt] = useState(props.provider.creditExpiresAt);
+  const [creditBalance, setCreditBalance] = useState(
+    props.provider.creditBalance,
+  );
+  const [creditExpiresAt, setCreditExpiresAt] = useState(
+    props.provider.creditExpiresAt,
+  );
   const [settings, setSettings] = useState(props.settings);
   const [search, setSearch] = useState("");
 
@@ -438,14 +530,17 @@ export function SmsDashboard(props: Readonly<SmsDashboardProps>) {
       </div>
 
       {error && (
-        <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+        <div
+          role="alert"
+          className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+        >
           {error}
         </div>
       )}
       {feedback && (
-        <div role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300">
+        <output className="block rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300">
           {feedback}
-        </div>
+        </output>
       )}
 
       {tab === "overview" && (
@@ -453,7 +548,11 @@ export function SmsDashboard(props: Readonly<SmsDashboardProps>) {
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Metric
               label="Crédits SMS Orange"
-              value={creditBalance === null ? "—" : creditBalance.toLocaleString("fr-FR")}
+              value={
+                creditBalance === null
+                  ? "—"
+                  : creditBalance.toLocaleString("fr-FR")
+              }
               detail={
                 creditExpiresAt
                   ? `Échéance ${formatDate(creditExpiresAt)}`
@@ -487,7 +586,8 @@ export function SmsDashboard(props: Readonly<SmsDashboardProps>) {
                 <div>
                   <h2 className="font-semibold">Campagnes récentes</h2>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    Les destinataires sont dédupliqués par numéro normalisé et par campagne.
+                    Les destinataires sont dédupliqués par numéro normalisé et
+                    par campagne.
                   </p>
                 </div>
                 <button
@@ -510,9 +610,12 @@ export function SmsDashboard(props: Readonly<SmsDashboardProps>) {
               <section className="rounded-2xl border border-border bg-card p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <h2 className="font-semibold">Connexion Orange Developer</h2>
+                    <h2 className="font-semibold">
+                      Connexion Orange Developer
+                    </h2>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      Les identifiants restent côté serveur et ne sont jamais affichés.
+                      Les identifiants restent côté serveur et ne sont jamais
+                      affichés.
                     </p>
                   </div>
                   <span
@@ -523,12 +626,15 @@ export function SmsDashboard(props: Readonly<SmsDashboardProps>) {
                         : "bg-amber-500/10 text-amber-700 dark:text-amber-300",
                     )}
                   >
-                    {props.provider.configured ? "Configuré" : "En attente des variables"}
+                    {props.provider.configured
+                      ? "Configuré"
+                      : "En attente des variables"}
                   </span>
                 </div>
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
                   <p className="text-xs text-muted-foreground">
-                    Limite connue : 5 SMS/s. L'envoi est suspendu de 22 h à 6 h (heure d'Abidjan).
+                    Limite connue : 5 SMS/s. L'envoi est suspendu de 22 h à 6 h
+                    (heure d'Abidjan).
                   </p>
                   <button
                     type="button"
@@ -546,7 +652,8 @@ export function SmsDashboard(props: Readonly<SmsDashboardProps>) {
                 </div>
                 {props.provider.senderNameConfigured && (
                   <p className="mt-3 text-xs text-muted-foreground">
-                    Un Sender Name personnalisé est configuré. Il doit avoir été préalablement autorisé par Orange.
+                    Un Sender Name personnalisé est configuré. Il doit avoir été
+                    préalablement autorisé par Orange.
                   </p>
                 )}
               </section>
@@ -556,7 +663,10 @@ export function SmsDashboard(props: Readonly<SmsDashboardProps>) {
                   <div>
                     <h2 className="font-semibold">À propos des résultats</h2>
                     <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                      Le statut « accepté » signifie qu'Orange a reçu la requête (201). Il ne confirme pas la réception sur le téléphone. Les délais réseau sans réponse restent incertains et ne sont jamais renvoyés automatiquement.
+                      Le statut « accepté » signifie qu'Orange a reçu la requête
+                      (201). Il ne confirme pas la réception sur le téléphone.
+                      Les délais réseau sans réponse restent incertains et ne
+                      sont jamais renvoyés automatiquement.
                     </p>
                   </div>
                 </div>
@@ -573,7 +683,6 @@ export function SmsDashboard(props: Readonly<SmsDashboardProps>) {
             students={props.students}
             users={props.optedInUsers}
             onCreated={refresh}
-            onError={reportError}
             onSuccess={(message) => setFeedback(message)}
           />
           <section className="rounded-2xl border border-border bg-card p-5">
@@ -623,7 +732,9 @@ export function SmsDashboard(props: Readonly<SmsDashboardProps>) {
             <div>
               <h2 className="font-semibold">Déclencheurs automatiques</h2>
               <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                Une campagne est créée à la publication des annonces, actualités et informations correspondantes. Les campagnes restent bloquées sans consentement et vérification du contact.
+                Une campagne est créée à la publication des annonces, actualités
+                et informations correspondantes. Les campagnes restent bloquées
+                sans consentement et vérification du contact.
               </p>
             </div>
           </div>
@@ -650,7 +761,9 @@ export function SmsDashboard(props: Readonly<SmsDashboardProps>) {
           </div>
           <p className="mt-4 flex gap-2 text-xs leading-5 text-muted-foreground">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-            Les fonctions « emplois du temps », « calendrier » et « résultats » ne sont pas déclenchées automatiquement tant que leur publication dédiée n'est pas reliée à une campagne.
+            Les fonctions « emplois du temps », « calendrier » et « résultats »
+            ne sont pas déclenchées automatiquement tant que leur publication
+            dédiée n'est pas reliée à une campagne.
           </p>
           <button
             type="button"
@@ -672,14 +785,12 @@ function CampaignComposer({
   students,
   users,
   onCreated,
-  onError,
   onSuccess,
 }: Readonly<{
   classes: ClassOption[];
   students: StudentOption[];
   users: UserOption[];
   onCreated: () => void;
-  onError: (message: string) => void;
   onSuccess: (message: string) => void;
 }>) {
   const [title, setTitle] = useState("");
@@ -768,21 +879,12 @@ function CampaignComposer({
     });
   };
 
-  const selectionValues =
-    audienceType === "CLASS"
-      ? classes.map((item) => ({
-          id: item.id,
-          label: item.level ? `${item.name} — ${item.level}` : item.name,
-        }))
-      : audienceType === "GROUP" || audienceType === "STUDENT_PARENTS"
-        ? students.map((item) => ({
-            id: item.id,
-            label: `${item.displayName} — ${item.className}`,
-          }))
-        : users.map((item) => ({
-            id: item.id,
-            label: `${item.prenom} ${item.nom} — ${item.classe}`,
-          }));
+  const selectionValues = getSelectionValues(
+    audienceType,
+    classes,
+    students,
+    users,
+  );
 
   return (
     <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
@@ -793,13 +895,14 @@ function CampaignComposer({
         <div>
           <h2 className="font-semibold">Nouvelle campagne</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Le lancement crée une file persistante; il n'envoie pas les SMS dans cette requête.
+            Le lancement crée une file persistante; il n'envoie pas les SMS dans
+            cette requête.
           </p>
         </div>
       </div>
       <div className="mt-5 grid gap-4 lg:grid-cols-2">
         <label className="space-y-1.5 text-sm font-medium">
-          Titre interne
+          <span className="block">Titre interne</span>
           <input
             value={title}
             onChange={(event) => setTitle(event.target.value)}
@@ -809,7 +912,7 @@ function CampaignComposer({
           />
         </label>
         <label className="space-y-1.5 text-sm font-medium">
-          Audience
+          <span className="block">Audience</span>
           <select
             value={audienceType}
             onChange={(event) => {
@@ -827,7 +930,7 @@ function CampaignComposer({
           </select>
         </label>
         <label className="space-y-1.5 text-sm font-medium lg:col-span-2">
-          Message
+          <span className="block">Message</span>
           <textarea
             value={content}
             onChange={(event) => setContent(event.target.value)}
@@ -837,20 +940,16 @@ function CampaignComposer({
             placeholder="Message destiné aux responsables concernés"
           />
           <span className="block text-xs font-normal text-muted-foreground">
-            {Array.from(content).length}/160 caractères. La référence API Orange documente une limite de 160; aucun calcul de segmentation non documenté n'est appliqué.
+            {Array.from(content).length}/160 caractères. La référence API Orange
+            documente une limite de 160; aucun calcul de segmentation non
+            documenté n'est appliqué.
           </span>
         </label>
         {["CLASS", "GROUP", "STUDENT_PARENTS", "TARGETED_USERS"].includes(
           audienceType,
         ) && (
           <div className="space-y-1.5 text-sm font-medium lg:col-span-2">
-            <span>
-              {audienceType === "CLASS"
-                ? "Classes concernées (sélection multiple)"
-                : audienceType === "TARGETED_USERS"
-                  ? "Utilisateurs ayant activé les SMS"
-                  : "Élèves concernés (sélection multiple)"}
-            </span>
+            <span>{getAudienceSelectionLabel(audienceType)}</span>
             <SelectionList
               values={selectionValues}
               selected={audienceIds}
@@ -861,14 +960,18 @@ function CampaignComposer({
               label={AUDIENCE_LABELS[audienceType]}
             />
             <span className="block text-xs font-normal text-muted-foreground">
-              Les numéros liés aux élèves ciblés sont regroupés et dédupliqués avant la mise en file.
+              Les numéros liés aux élèves ciblés sont regroupés et dédupliqués
+              avant la mise en file.
             </span>
           </div>
         )}
         {audienceType === "MANUAL" && (
           <>
             <label className="space-y-1.5 text-sm font-medium lg:col-span-2">
-              Numéros (un par ligne, séparés par des virgules ou points-virgules)
+              <span className="block">
+                Numéros (un par ligne, séparés par des virgules ou
+                points-virgules)
+              </span>
               <textarea
                 value={manualPhones}
                 onChange={(event) => {
@@ -887,13 +990,16 @@ function CampaignComposer({
                 onChange={(event) => setConsentConfirmed(event.target.checked)}
                 className="mt-1 h-4 w-4 accent-primary"
               />
-              Je confirme que les personnes de cette liste ont consenti à recevoir ces SMS.
+              Je confirme que les personnes de cette liste ont consenti à
+              recevoir ces SMS.
             </label>
           </>
         )}
       </div>
       {localError && (
-        <p role="alert" className="mt-4 text-sm text-destructive">{localError}</p>
+        <p role="alert" className="mt-4 text-sm text-destructive">
+          {localError}
+        </p>
       )}
       {preview && (
         <div className="mt-5 rounded-xl border border-border bg-muted/40 p-4">
@@ -902,7 +1008,11 @@ function CampaignComposer({
             <span className="font-semibold text-primary">
               {preview.uniqueCount} numéros uniques
             </span>
-            <span className={preview.invalidCount ? "text-destructive" : "text-emerald-700"}>
+            <span
+              className={
+                preview.invalidCount ? "text-destructive" : "text-emerald-700"
+              }
+            >
               {preview.invalidCount} numéro(s) rejeté(s)
             </span>
           </div>
@@ -914,12 +1024,17 @@ function CampaignComposer({
                 </li>
               ))}
               {preview.invalidCount > 8 && (
-                <li>Les autres numéros invalides seront consultables dans les destinataires de la campagne.</li>
+                <li>
+                  Les autres numéros invalides seront consultables dans les
+                  destinataires de la campagne.
+                </li>
               )}
             </ul>
           )}
           <p className="mt-3 text-xs text-muted-foreground">
-            Estimation minimale : au moins un crédit par numéro unique. La documentation ne précise pas ici la tarification des segments longs; les messages de plus de 160 caractères sont refusés avant envoi.
+            Estimation minimale : au moins un crédit par numéro unique. La
+            documentation ne précise pas ici la tarification des segments longs;
+            les messages de plus de 160 caractères sont refusés avant envoi.
           </p>
         </div>
       )}
@@ -930,7 +1045,11 @@ function CampaignComposer({
           onClick={runPreview}
           className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2.5 text-sm font-semibold disabled:opacity-50"
         >
-          {pending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+          {pending ? (
+            <LoaderCircle className="h-4 w-4 animate-spin" />
+          ) : (
+            <Search className="h-4 w-4" />
+          )}
           Prévisualiser les destinataires
         </button>
         {preview && (
@@ -940,7 +1059,11 @@ function CampaignComposer({
             onClick={launch}
             className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
           >
-            {pending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+            {pending ? (
+              <LoaderCircle className="h-4 w-4 animate-spin" />
+            ) : (
+              <Send className="h-4 w-4" />
+            )}
             Confirmer et mettre en file
           </button>
         )}
@@ -963,7 +1086,9 @@ function CampaignTable({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [recipientPage, setRecipientPage] = useState(1);
   const [recipientData, setRecipientData] = useState<{
-    recipients: Awaited<ReturnType<typeof getSmsCampaignRecipients>> extends infer R
+    recipients: Awaited<
+      ReturnType<typeof getSmsCampaignRecipients>
+    > extends infer R
       ? R extends { recipients: infer T }
         ? T
         : never
@@ -989,7 +1114,10 @@ function CampaignTable({
   };
 
   const handleCancel = (id: string) => {
-    if (!window.confirm("Annuler cette campagne et les SMS encore en attente ?")) return;
+    if (
+      !window.confirm("Annuler cette campagne et les SMS encore en attente ?")
+    )
+      return;
     startTransition(async () => {
       const result = await cancelSmsCampaign(id);
       if ("error" in result) onError("La campagne ne peut plus être annulée.");
@@ -998,7 +1126,10 @@ function CampaignTable({
   };
 
   const handleRetry = (id: string) => {
-    if (!window.confirm("Relancer uniquement les erreurs Orange 429 confirmées ?")) return;
+    if (
+      !window.confirm("Relancer uniquement les erreurs Orange 429 confirmées ?")
+    )
+      return;
     startTransition(async () => {
       const result = await retryFailedSmsRecipients(id);
       if ("error" in result) onError("Aucun échec 429 relançable.");
@@ -1010,7 +1141,8 @@ function CampaignTable({
     if (!window.confirm("Mettre ce brouillon en file d'attente ?")) return;
     startTransition(async () => {
       const result = await queueSmsCampaign(id);
-      if ("error" in result) onError("Le brouillon n'a pas pu être mis en file.");
+      if ("error" in result)
+        onError("Le brouillon n'a pas pu être mis en file.");
       else onRefresh();
     });
   };
@@ -1045,21 +1177,33 @@ function CampaignTable({
                   {campaign.content}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {AUDIENCE_LABELS[campaign.audienceType]} · {campaign.selectedCount} sélectionnés
+                  {AUDIENCE_LABELS[campaign.audienceType]} ·{" "}
+                  {campaign.selectedCount} sélectionnés
                 </p>
               </td>
               <td className="py-3 pr-4">
-                <span className={cn("rounded-full px-2.5 py-1 text-xs font-medium", STATUS_STYLE[campaign.status])}>
+                <span
+                  className={cn(
+                    "rounded-full px-2.5 py-1 text-xs font-medium",
+                    STATUS_STYLE[campaign.status],
+                  )}
+                >
                   {STATUS_LABELS[campaign.status]}
                 </span>
               </td>
               <td className="py-3 pr-4 font-medium">{campaign.uniqueCount}</td>
               <td className="py-3 pr-4 text-xs leading-5">
-                <span className="text-emerald-700 dark:text-emerald-300">{campaign.successCount} succès</span>
+                <span className="text-emerald-700 dark:text-emerald-300">
+                  {campaign.successCount} succès
+                </span>
                 <br />
-                <span className="text-destructive">{campaign.failedCount} échecs</span>
+                <span className="text-destructive">
+                  {campaign.failedCount} échecs
+                </span>
                 {" · "}
-                <span className="text-amber-700 dark:text-amber-300">{campaign.uncertainCount} incertains</span>
+                <span className="text-amber-700 dark:text-amber-300">
+                  {campaign.uncertainCount} incertains
+                </span>
               </td>
               <td className="py-3 pr-4 whitespace-nowrap text-xs text-muted-foreground">
                 {formatDate(campaign.createdAt)}
@@ -1127,9 +1271,10 @@ function CampaignTable({
               <XCircle className="h-5 w-5" />
             </button>
           </div>
-          {pending && !recipientData ? (
+          {pending && !recipientData && (
             <p className="py-5 text-sm text-muted-foreground">Chargement…</p>
-          ) : recipientData ? (
+          )}
+          {recipientData && (
             <>
               <div className="mt-3 overflow-x-auto">
                 <table className="w-full min-w-[620px] text-left text-xs">
@@ -1145,9 +1290,15 @@ function CampaignTable({
                   <tbody className="divide-y divide-border">
                     {recipientData.recipients.map((recipient, index) => (
                       <tr key={`${recipient.phoneOriginal}-${index}`}>
-                        <td className="py-2 pr-3">{recipient.phoneOriginal || "(vide)"}</td>
-                        <td className="py-2 pr-3 font-mono">{recipient.normalizedPhone ?? "—"}</td>
-                        <td className="py-2 pr-3">{RECIPIENT_STATUS_LABELS[recipient.status]}</td>
+                        <td className="py-2 pr-3">
+                          {recipient.phoneOriginal || "(vide)"}
+                        </td>
+                        <td className="py-2 pr-3 font-mono">
+                          {recipient.normalizedPhone ?? "—"}
+                        </td>
+                        <td className="py-2 pr-3">
+                          {RECIPIENT_STATUS_LABELS[recipient.status]}
+                        </td>
                         <td className="py-2 pr-3">{recipient.attempts}</td>
                         <td className="max-w-xs py-2 text-destructive">
                           {recipient.errorMessage ?? recipient.errorCode ?? "—"}
@@ -1163,15 +1314,22 @@ function CampaignTable({
                   <button
                     type="button"
                     disabled={recipientPage <= 1 || pending}
-                    onClick={() => showRecipients(selectedId, recipientPage - 1)}
+                    onClick={() =>
+                      showRecipients(selectedId, recipientPage - 1)
+                    }
                     className="rounded border border-border px-2 py-1 disabled:opacity-40"
                   >
                     Précédent
                   </button>
                   <button
                     type="button"
-                    disabled={recipientPage * recipientData.pageSize >= recipientData.total || pending}
-                    onClick={() => showRecipients(selectedId, recipientPage + 1)}
+                    disabled={
+                      recipientPage * recipientData.pageSize >=
+                        recipientData.total || pending
+                    }
+                    onClick={() =>
+                      showRecipients(selectedId, recipientPage + 1)
+                    }
                     className="rounded border border-border px-2 py-1 disabled:opacity-40"
                   >
                     Suivant
@@ -1179,7 +1337,7 @@ function CampaignTable({
                 </div>
               </div>
             </>
-          ) : null}
+          )}
         </div>
       )}
     </div>
@@ -1205,7 +1363,6 @@ function ContactsPanel({
   onError: (message: string) => void;
   onSuccess: (message: string) => void;
 }>) {
-  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [editing, setEditing] = useState<ContactRow | null>(null);
   const [name, setName] = useState("");
@@ -1217,7 +1374,9 @@ function ContactsPanel({
   const [verifyContactId, setVerifyContactId] = useState<string | null>(null);
   const [verificationCode, setVerificationCode] = useState("");
   const [importRows, setImportRows] = useState<ImportRow[] | null>(null);
-  const [importPreview, setImportPreview] = useState<ImportPreviewRow[] | null>(null);
+  const [importPreview, setImportPreview] = useState<ImportPreviewRow[] | null>(
+    null,
+  );
   const [importKey, setImportKey] = useState(crypto.randomUUID());
   const [importMessage, setImportMessage] = useState<string | null>(null);
 
@@ -1253,15 +1412,7 @@ function ContactsPanel({
         consentConfirmed,
       });
       if ("error" in result) {
-        onError(
-          result.error === "duplicate"
-            ? "Impossible d'enregistrer le contact."
-            : result.error === "incomplete"
-              ? "Le numéro ivoirien est incomplet ou invalide."
-              : result.error === "wrong_country"
-                ? "Seuls les numéros +225 sont pris en charge."
-                : "Vérifiez les informations du contact.",
-        );
+        onError(getContactSaveErrorMessage(result.error));
         return;
       }
       clearForm();
@@ -1275,7 +1426,12 @@ function ContactsPanel({
   };
 
   const removeContact = (contact: ContactRow) => {
-    if (!window.confirm(`Supprimer le contact ${contact.displayName ?? contact.originalPhone} ?`)) return;
+    if (
+      !window.confirm(
+        `Supprimer le contact ${contact.displayName ?? contact.originalPhone} ?`,
+      )
+    )
+      return;
     startTransition(async () => {
       const result = await deleteSmsParentContact(contact.id);
       if ("error" in result) onError("Impossible de supprimer ce contact.");
@@ -1297,7 +1453,9 @@ function ContactsPanel({
         );
       } else {
         setVerifyContactId(contactId);
-        onSuccess("Code envoyé. Saisissez le code communiqué par le responsable.");
+        onSuccess(
+          "Code envoyé. Saisissez le code communiqué par le responsable.",
+        );
       }
     });
   };
@@ -1383,15 +1541,18 @@ function ContactsPanel({
             <Plus className="h-5 w-5" />
           </span>
           <div>
-            <h2 className="font-semibold">{editing ? "Modifier un contact" : "Ajouter un contact parent"}</h2>
+            <h2 className="font-semibold">
+              {editing ? "Modifier un contact" : "Ajouter un contact parent"}
+            </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Un numéro peut être associé à plusieurs élèves ou responsables; la campagne ne l'enverra qu'une fois.
+              Un numéro peut être associé à plusieurs élèves ou responsables; la
+              campagne ne l'enverra qu'une fois.
             </p>
           </div>
         </div>
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
           <label className="space-y-1.5 text-sm font-medium">
-            Nom du responsable
+            <span className="block">Nom du responsable</span>
             <input
               value={name}
               onChange={(event) => setName(event.target.value)}
@@ -1400,7 +1561,7 @@ function ContactsPanel({
             />
           </label>
           <label className="space-y-1.5 text-sm font-medium">
-            Téléphone
+            <span className="block">Téléphone</span>
             <input
               value={phone}
               onChange={(event) => setPhone(event.target.value)}
@@ -1411,14 +1572,18 @@ function ContactsPanel({
             />
           </label>
           <label className="space-y-1.5 text-sm font-medium">
-            Type de contact
+            <span className="block">Type de contact</span>
             <select
               value={relation}
-              onChange={(event) => setRelation(event.target.value as SmsParentRelation)}
+              onChange={(event) =>
+                setRelation(event.target.value as SmsParentRelation)
+              }
               className="w-full rounded-lg border border-border bg-background px-3 py-2.5 font-normal"
             >
               {Object.entries(RELATION_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
+                <option key={value} value={value}>
+                  {label}
+                </option>
               ))}
             </select>
           </label>
@@ -1439,13 +1604,19 @@ function ContactsPanel({
             onChange={(event) => setConsentConfirmed(event.target.checked)}
             className="mt-1 h-4 w-4 accent-primary"
           />
-          Consentement explicite confirmé par le responsable. Le contact devra également valider le code reçu avant l'activation.
+          Consentement explicite confirmé par le responsable. Le contact devra
+          également valider le code reçu avant l'activation.
         </label>
         <fieldset className="mt-4">
-          <legend className="mb-2 text-sm font-medium">Catégories de SMS autorisées</legend>
+          <legend className="mb-2 text-sm font-medium">
+            Catégories de SMS autorisées
+          </legend>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {SMS_NOTIFICATION_CATEGORIES.map((category) => (
-              <label key={category} className="flex items-center gap-2 text-xs text-muted-foreground">
+              <label
+                key={category}
+                className="flex items-center gap-2 text-xs text-muted-foreground"
+              >
                 <input
                   type="checkbox"
                   disabled={!consentConfirmed}
@@ -1471,7 +1642,7 @@ function ContactsPanel({
             disabled={pending || !name.trim() || !phone.trim()}
             className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
           >
-            {pending ? "Enregistrement…" : editing ? "Enregistrer" : "Ajouter le contact"}
+            {getContactSaveButtonLabel(pending, Boolean(editing))}
           </button>
           {editing && (
             <button
@@ -1490,7 +1661,8 @@ function ContactsPanel({
           <div>
             <h2 className="font-semibold">Import CSV</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              En-têtes requis : nom_eleve, classe, nom_parent, telephone; relation facultative. 500 lignes maximum.
+              En-têtes requis : nom_eleve, classe, nom_parent, telephone;
+              relation facultative. 500 lignes maximum.
             </p>
           </div>
           <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium">
@@ -1508,14 +1680,22 @@ function ContactsPanel({
           </label>
         </div>
         <p className="mt-3 text-xs text-muted-foreground">
-          Les fichiers Excel et les photos ne sont pas acceptés ici. L'import crée uniquement les dossiers élèves/contacts, jamais de compte de connexion. Les numéros importés restent désactivés et non vérifiés jusqu'au consentement et à la validation.
+          Les fichiers Excel et les photos ne sont pas acceptés ici. L'import
+          crée uniquement les dossiers élèves/contacts, jamais de compte de
+          connexion. Les numéros importés restent désactivés et non vérifiés
+          jusqu'au consentement et à la validation.
         </p>
-        {importMessage && <p role="status" className="mt-3 text-sm text-emerald-700">{importMessage}</p>}
+        {importMessage && (
+          <output className="mt-3 block text-sm text-emerald-700">
+            {importMessage}
+          </output>
+        )}
         {importPreview && (
           <>
             <div className="mt-4 rounded-lg bg-muted/40 px-3 py-2 text-sm">
-              {importPreview.filter((row) => !row.errorReason).length} ligne(s) valides ·{" "}
-              {importPreview.filter((row) => row.errorReason).length} rejetée(s)
+              {importPreview.filter((row) => !row.errorReason).length} ligne(s)
+              valides · {importPreview.filter((row) => row.errorReason).length}{" "}
+              rejetée(s)
             </div>
             <div className="mt-3 max-h-80 overflow-auto rounded-lg border border-border">
               <table className="w-full min-w-[760px] text-left text-xs">
@@ -1532,10 +1712,23 @@ function ContactsPanel({
                   {importPreview.slice(0, 100).map((row) => (
                     <tr key={row.rowNumber}>
                       <td className="p-2">{row.rowNumber}</td>
-                      <td className="p-2">{row.studentName} — {row.className}</td>
-                      <td className="p-2">{row.parentName} · {RELATION_LABELS[row.relation]}</td>
-                      <td className="p-2 font-mono">{row.normalizedPhone ?? row.phone}</td>
-                      <td className={cn("max-w-xs p-2", row.errorReason ? "text-destructive" : "text-muted-foreground")}>
+                      <td className="p-2">
+                        {row.studentName} — {row.className}
+                      </td>
+                      <td className="p-2">
+                        {row.parentName} · {RELATION_LABELS[row.relation]}
+                      </td>
+                      <td className="p-2 font-mono">
+                        {row.normalizedPhone ?? row.phone}
+                      </td>
+                      <td
+                        className={cn(
+                          "max-w-xs p-2",
+                          row.errorReason
+                            ? "text-destructive"
+                            : "text-muted-foreground",
+                        )}
+                      >
                         {row.errorReason ?? row.warning ?? "Prêt"}
                       </td>
                     </tr>
@@ -1544,7 +1737,8 @@ function ContactsPanel({
               </table>
               {importPreview.length > 100 && (
                 <p className="border-t border-border p-2 text-xs text-muted-foreground">
-                  Aperçu limité aux 100 premières lignes; toutes les lignes seront traitées.
+                  Aperçu limité aux 100 premières lignes; toutes les lignes
+                  seront traitées.
                 </p>
               )}
             </div>
@@ -1577,7 +1771,8 @@ function ContactsPanel({
           <div>
             <h2 className="font-semibold">Contacts enregistrés</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Affichage des {contacts.length} plus récents sur {allContactsCount}.
+              Affichage des {contacts.length} plus récents sur{" "}
+              {allContactsCount}.
             </p>
           </div>
           <label className="relative w-full sm:max-w-xs">
@@ -1592,22 +1787,48 @@ function ContactsPanel({
         </div>
         <div className="mt-4 space-y-3">
           {contacts.map((contact) => (
-            <article key={contact.id} className="rounded-xl border border-border p-4">
+            <article
+              key={contact.id}
+              className="rounded-xl border border-border p-4"
+            >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h3 className="font-medium">{contact.displayName || "Responsable sans nom"}</h3>
-                  <p className="mt-1 font-mono text-sm">{contact.originalPhone}</p>
+                  <h3 className="font-medium">
+                    {contact.displayName || "Responsable sans nom"}
+                  </h3>
+                  <p className="mt-1 font-mono text-sm">
+                    {contact.originalPhone}
+                  </p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {contact.normalizedPhone} · {RELATION_LABELS[contact.relation]}
+                    {contact.normalizedPhone} ·{" "}
+                    {RELATION_LABELS[contact.relation]}
                   </p>
                   <div className="mt-2 flex flex-wrap gap-2 text-xs">
-                    <span className={cn("rounded-full px-2 py-1", contact.verification === "VERIFIED" ? "bg-emerald-500/10 text-emerald-700" : "bg-amber-500/10 text-amber-700")}>
-                      {contact.verification === "VERIFIED" ? "Vérifié" : contact.verification === "PENDING" ? "Vérification en attente" : "Non vérifié"}
+                    <span
+                      className={cn(
+                        "rounded-full px-2 py-1",
+                        contact.verification === "VERIFIED"
+                          ? "bg-emerald-500/10 text-emerald-700"
+                          : "bg-amber-500/10 text-amber-700",
+                      )}
+                    >
+                      {getContactVerificationLabel(contact.verification)}
                     </span>
-                    <span className={cn("rounded-full px-2 py-1", contact.smsEnabled ? "bg-blue-500/10 text-blue-700" : "bg-muted text-muted-foreground")}>
+                    <span
+                      className={cn(
+                        "rounded-full px-2 py-1",
+                        contact.smsEnabled
+                          ? "bg-blue-500/10 text-blue-700"
+                          : "bg-muted text-muted-foreground",
+                      )}
+                    >
                       {contact.smsEnabled ? "SMS activés" : "SMS désactivés"}
                     </span>
-                    {!contact.consentAt && <span className="rounded-full bg-destructive/10 px-2 py-1 text-destructive">Consentement manquant</span>}
+                    {!contact.consentAt && (
+                      <span className="rounded-full bg-destructive/10 px-2 py-1 text-destructive">
+                        Consentement manquant
+                      </span>
+                    )}
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -1641,15 +1862,23 @@ function ContactsPanel({
               {contact.students.length > 0 && (
                 <div className="mt-3 flex flex-wrap gap-2">
                   {contact.students.map((link) => (
-                    <span key={link.studentId} className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs">
+                    <span
+                      key={link.studentId}
+                      className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs"
+                    >
                       {link.student.displayName} · {link.student.className}
                       <button
                         type="button"
                         aria-label={`Dissocier ${link.student.displayName}`}
                         onClick={() => {
                           startTransition(async () => {
-                            const result = await removeSmsParentStudentAssociation(contact.id, link.studentId);
-                            if ("error" in result) onError("Impossible de dissocier l'élève.");
+                            const result =
+                              await removeSmsParentStudentAssociation(
+                                contact.id,
+                                link.studentId,
+                              );
+                            if ("error" in result)
+                              onError("Impossible de dissocier l'élève.");
                             else onRefresh();
                           });
                         }}
@@ -1665,7 +1894,9 @@ function ContactsPanel({
                 <div className="mt-3 flex max-w-sm gap-2">
                   <input
                     value={verificationCode}
-                    onChange={(event) => setVerificationCode(event.target.value)}
+                    onChange={(event) =>
+                      setVerificationCode(event.target.value)
+                    }
                     inputMode="numeric"
                     maxLength={6}
                     placeholder="Code à 6 chiffres"
@@ -1684,7 +1915,9 @@ function ContactsPanel({
             </article>
           ))}
           {!contacts.length && (
-            <p className="py-8 text-center text-sm text-muted-foreground">Aucun contact trouvé.</p>
+            <p className="py-8 text-center text-sm text-muted-foreground">
+              Aucun contact trouvé.
+            </p>
           )}
         </div>
       </section>

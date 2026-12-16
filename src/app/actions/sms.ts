@@ -1,9 +1,11 @@
 "use server";
 
 import type {
+  Prisma,
   SmsAudienceType,
   SmsNotificationCategory,
   SmsParentRelation,
+  SmsVerificationStatus,
 } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -379,6 +381,113 @@ export async function refreshOrangeSmsCredits() {
   }
 }
 
+type ExistingSmsParentContact = {
+  id: string;
+  normalizedPhone: string;
+  verification: SmsVerificationStatus;
+  verifiedAt: Date | null;
+};
+
+async function upsertSmsParentContact(
+  transaction: Prisma.TransactionClient,
+  current: ExistingSmsParentContact | null,
+  data: z.infer<typeof contactInputSchema>,
+  normalizedPhone: string,
+  consentAt: Date | null,
+  verified: boolean,
+  phoneChanged: boolean,
+  createdById: string,
+) {
+  if (!current) {
+    return transaction.smsParentContact.create({
+      data: {
+        displayName: data.displayName,
+        originalPhone: data.phone,
+        normalizedPhone,
+        relation: data.relation,
+        createdById,
+        consentAt,
+        smsEnabled: false,
+      },
+      select: { id: true },
+    });
+  }
+
+  return transaction.smsParentContact.update({
+    where: { id: current.id },
+    data: {
+      displayName: data.displayName,
+      originalPhone: data.phone,
+      normalizedPhone,
+      relation: data.relation,
+      consentAt,
+      smsEnabled: Boolean(consentAt && verified),
+      verification: phoneChanged ? "UNVERIFIED" : current.verification,
+      verifiedAt: phoneChanged ? null : current.verifiedAt,
+    },
+    select: { id: true },
+  });
+}
+
+async function saveContactStudentLinks(
+  transaction: Prisma.TransactionClient,
+  contactId: string,
+  data: z.infer<typeof contactInputSchema>,
+) {
+  await transaction.smsParentStudent.deleteMany({
+    where: {
+      parentContactId: contactId,
+      ...(data.studentIds.length
+        ? { studentId: { notIn: data.studentIds } }
+        : {}),
+    },
+  });
+  if (!data.studentIds.length) return;
+
+  const students = await transaction.smsStudent.findMany({
+    where: { id: { in: data.studentIds } },
+    select: { id: true },
+  });
+  if (students.length !== new Set(data.studentIds).size) {
+    throw new Error("Élève introuvable");
+  }
+  await transaction.smsParentStudent.createMany({
+    data: data.studentIds.map((studentId) => ({
+      parentContactId: contactId,
+      studentId,
+      relation: data.relation,
+    })),
+    skipDuplicates: true,
+  });
+  for (const studentId of data.studentIds) {
+    await transaction.smsParentStudent.update({
+      where: {
+        parentContactId_studentId: {
+          parentContactId: contactId,
+          studentId,
+        },
+      },
+      data: { relation: data.relation },
+    });
+  }
+}
+
+async function saveContactPreferences(
+  transaction: Prisma.TransactionClient,
+  contactId: string,
+  data: z.infer<typeof contactInputSchema>,
+) {
+  for (const category of SMS_NOTIFICATION_CATEGORIES) {
+    const enabled =
+      data.consentConfirmed && data.categoryPreferences.includes(category);
+    await transaction.smsContactPreference.upsert({
+      where: { contactId_category: { contactId, category } },
+      create: { contactId, category, enabled },
+      update: { enabled },
+    });
+  }
+}
+
 export async function saveSmsParentContact(input: unknown) {
   const auth = await getAdminAuthContext();
   if (!auth.ok) return { error: auth.error };
@@ -391,102 +500,41 @@ export async function saveSmsParentContact(input: unknown) {
 
   try {
     const contactId = await prisma.$transaction(async (transaction) => {
-      const current = data.id
-        ? await transaction.smsParentContact.findUnique({
-            where: { id: data.id },
-            select: {
-              id: true,
-              normalizedPhone: true,
-              verification: true,
-              verifiedAt: true,
-            },
-          })
-        : null;
-      if (data.id && !current) throw new Error("Contact introuvable");
+      let current: ExistingSmsParentContact | null = null;
+      if (data.id) {
+        current = await transaction.smsParentContact.findUnique({
+          where: { id: data.id },
+          select: {
+            id: true,
+            normalizedPhone: true,
+            verification: true,
+            verifiedAt: true,
+          },
+        });
+        if (!current) throw new Error("Contact introuvable");
+      }
 
       const phoneChanged =
         current !== null && current.normalizedPhone !== phone.normalizedPhone;
       const verified = current?.verification === "VERIFIED" && !phoneChanged;
       const consentAt = data.consentConfirmed ? new Date() : null;
-      const contact = current
-        ? await transaction.smsParentContact.update({
-            where: { id: current.id },
-            data: {
-              displayName: data.displayName,
-              originalPhone: data.phone,
-              normalizedPhone: phone.normalizedPhone,
-              relation: data.relation,
-              consentAt,
-              smsEnabled: Boolean(consentAt && verified),
-              verification: phoneChanged ? "UNVERIFIED" : current.verification,
-              verifiedAt: phoneChanged ? null : current.verifiedAt,
-            },
-            select: { id: true },
-          })
-        : await transaction.smsParentContact.create({
-            data: {
-              displayName: data.displayName,
-              originalPhone: data.phone,
-              normalizedPhone: phone.normalizedPhone,
-              relation: data.relation,
-              createdById: auth.user.id,
-              consentAt,
-              smsEnabled: false,
-            },
-            select: { id: true },
-          });
-
-      await transaction.smsParentStudent.deleteMany({
-        where: {
-          parentContactId: contact.id,
-          ...(data.studentIds.length
-            ? { studentId: { notIn: data.studentIds } }
-            : {}),
-        },
-      });
-      if (data.studentIds.length) {
-        const students = await transaction.smsStudent.findMany({
-          where: { id: { in: data.studentIds } },
-          select: { id: true },
-        });
-        if (students.length !== new Set(data.studentIds).size) {
-          throw new Error("Élève introuvable");
-        }
-        await transaction.smsParentStudent.createMany({
-          data: data.studentIds.map((studentId) => ({
-            parentContactId: contact.id,
-            studentId,
-            relation: data.relation,
-          })),
-          skipDuplicates: true,
-        });
-        for (const studentId of data.studentIds) {
-          await transaction.smsParentStudent.update({
-            where: {
-              parentContactId_studentId: {
-                parentContactId: contact.id,
-                studentId,
-              },
-            },
-            data: { relation: data.relation },
-          });
-        }
-      }
-
-      for (const category of SMS_NOTIFICATION_CATEGORIES) {
-        const enabled =
-          data.consentConfirmed && data.categoryPreferences.includes(category);
-        await transaction.smsContactPreference.upsert({
-          where: { contactId_category: { contactId: contact.id, category } },
-          create: { contactId: contact.id, category, enabled },
-          update: { enabled },
-        });
-      }
+      const contact = await upsertSmsParentContact(
+        transaction,
+        current,
+        data,
+        phone.normalizedPhone,
+        consentAt,
+        verified,
+        phoneChanged,
+        auth.user.id,
+      );
+      await saveContactStudentLinks(transaction, contact.id, data);
+      await saveContactPreferences(transaction, contact.id, data);
 
       await transaction.smsAuditLog.create({
         data: {
           actorId: auth.user.id,
-          action: current ? "CONTACT_UPDATED" : "CONTACT_CREATED",
+          action: current === null ? "CONTACT_CREATED" : "CONTACT_UPDATED",
           targetType: "SmsParentContact",
           targetId: contact.id,
           metadata: {
@@ -679,6 +727,17 @@ function importKey(value: string): string {
     .toLocaleLowerCase("fr");
 }
 
+function getImportRowErrorReason(
+  row: z.infer<typeof importRowSchema>,
+  phone: ReturnType<typeof normalizeCotedIvoirePhone>,
+) {
+  if (!row.studentName || !row.className || !row.parentName) {
+    return "Nom de l'élève, classe ou responsable manquant";
+  }
+  if (!phone.valid) return describePhoneError(phone.reason);
+  return null;
+}
+
 async function prepareSmsImport(input: unknown) {
   const parsed = importRowsSchema.safeParse(input);
   if (!parsed.success) return null;
@@ -692,12 +751,7 @@ async function prepareSmsImport(input: unknown) {
   const prepared: PreparedImportRow[] = parsed.data.map((row, index) => {
     const classMatch = classMap.get(importKey(row.className));
     const phone = normalizeCotedIvoirePhone(row.phone);
-    const errorReason =
-      !row.studentName || !row.className || !row.parentName
-        ? "Nom de l'élève, classe ou responsable manquant"
-        : !phone.valid
-          ? describePhoneError(phone.reason)
-          : null;
+    const errorReason = getImportRowErrorReason(row, phone);
     return {
       rowNumber: index + 2,
       studentName: row.studentName,

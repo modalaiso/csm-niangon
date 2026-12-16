@@ -97,19 +97,21 @@ input[type="search"]::-webkit-search-decoration {
   }
 
   .admin-shell {
-    --background: 40 20% 99%;
-    --foreground: 0 0% 12%;
+    --background: 220 20% 98%;
+    --foreground: 222 30% 12%;
     --card: 0 0% 100%;
-    --card-foreground: 0 0% 12%;
+    --card-foreground: 222 30% 12%;
     --primary: 145 66% 41%;
     --primary-foreground: 0 0% 100%;
-    --muted: 210 18% 96%;
-    --muted-foreground: 215 12% 42%;
+    --muted: 220 18% 96%;
+    --muted-foreground: 218 12% 43%;
     --accent: 145 30% 95%;
-    --accent-foreground: 0 0% 12%;
-    --border: 215 16% 89%;
-    --input: 215 16% 89%;
+    --accent-foreground: 222 30% 12%;
+    --border: 220 16% 90%;
+    --input: 220 16% 86%;
     --ring: 145 66% 41%;
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
   }
 
   .admin-shell input:not([type="checkbox"]):not([type="radio"]),
@@ -134,6 +136,37 @@ input[type="search"]::-webkit-search-decoration {
 
   .admin-shell [class~="rounded-3xl"] {
     border-radius: 0.625rem;
+  }
+
+  .admin-shell table {
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  .admin-shell thead th {
+    background-color: hsl(var(--muted) / 0.72);
+    color: hsl(var(--muted-foreground));
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.025em;
+    white-space: nowrap;
+  }
+
+  .admin-shell tbody tr {
+    transition: background-color 140ms ease;
+  }
+
+  .admin-shell tbody tr:hover {
+    background-color: hsl(var(--accent) / 0.55);
+  }
+
+  .admin-shell .admin-page-heading {
+    border-color: hsl(var(--border));
+  }
+
+  .admin-shell :is(input, textarea, select):disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
   }
 
   .admin-shell .bg-primarys2-700 {

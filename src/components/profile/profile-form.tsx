@@ -53,6 +53,42 @@ const ERROR_MESSAGES: Record<string, string> = {
   unknown: "Une erreur est survenue. Réessayez.",
 };
 
+function getSmsSettingsErrorMessage(error?: string) {
+  if (error === "phone_required") {
+    return "Saisissez un numéro avant d'activer les SMS.";
+  }
+  if (
+    error === "wrong_country" ||
+    error === "incomplete" ||
+    error === "invalid_format"
+  ) {
+    return "Saisissez un numéro ivoirien valide au format +225.";
+  }
+  return "Impossible d'enregistrer les préférences SMS.";
+}
+
+function getSmsSettingsSuccessMessage(
+  requiresVerification: boolean,
+  receiveSms: boolean,
+) {
+  if (requiresVerification) {
+    return "Préférences enregistrées. Vérifiez le numéro pour activer les envois.";
+  }
+  if (receiveSms) return "Préférences enregistrées.";
+  return "Réception des SMS désactivée.";
+}
+
+function getSmsVerificationErrorMessage(error?: string) {
+  if (error === "already_verified") return "Ce numéro est déjà vérifié.";
+  if (error === "consent_required") {
+    return "Activez d'abord votre consentement SMS.";
+  }
+  if (error === "phone_required") {
+    return "Enregistrez d'abord un numéro valide.";
+  }
+  return "Le code n'a pas pu être envoyé. Vérifiez la configuration Orange.";
+}
+
 export function ProfileForm(props: Readonly<ProfileFormProps>) {
   const router = useRouter();
   const [nom, setNom] = useState(props.profile.nom);
@@ -121,23 +157,11 @@ export function ProfileForm(props: Readonly<ProfileFormProps>) {
         categories: smsCategories,
       });
       if ("error" in result) {
-        setSmsError(
-          result.error === "phone_required"
-            ? "Saisissez un numéro avant d'activer les SMS."
-            : result.error === "wrong_country" ||
-                result.error === "incomplete" ||
-                result.error === "invalid_format"
-              ? "Saisissez un numéro ivoirien valide au format +225."
-              : "Impossible d'enregistrer les préférences SMS.",
-        );
+        setSmsError(getSmsSettingsErrorMessage(result.error));
         return;
       }
       setSmsMessage(
-        result.requiresVerification
-          ? "Préférences enregistrées. Vérifiez le numéro pour activer les envois."
-          : receiveSms
-            ? "Préférences enregistrées."
-          : "Réception des SMS désactivée.",
+        getSmsSettingsSuccessMessage(result.requiresVerification, receiveSms),
       );
       router.refresh();
     });
@@ -149,15 +173,7 @@ export function ProfileForm(props: Readonly<ProfileFormProps>) {
     startSmsTransition(async () => {
       const result = await requestMySmsVerification();
       if ("error" in result) {
-        setSmsError(
-          result.error === "already_verified"
-            ? "Ce numéro est déjà vérifié."
-            : result.error === "consent_required"
-              ? "Activez d'abord votre consentement SMS."
-              : result.error === "phone_required"
-                ? "Enregistrez d'abord un numéro valide."
-                : "Le code n'a pas pu être envoyé. Vérifiez la configuration Orange.",
-        );
+        setSmsError(getSmsVerificationErrorMessage(result.error));
         return;
       }
       setSmsMessage("Code envoyé. Il expire dans 10 minutes.");
@@ -178,7 +194,9 @@ export function ProfileForm(props: Readonly<ProfileFormProps>) {
         return;
       }
       setSmsCode("");
-      setSmsMessage("Numéro vérifié; les catégories sélectionnées sont activées.");
+      setSmsMessage(
+        "Numéro vérifié; les catégories sélectionnées sont activées.",
+      );
       router.refresh();
     });
   };
@@ -306,9 +324,13 @@ export function ProfileForm(props: Readonly<ProfileFormProps>) {
 
       <section className="space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-6">
         <div>
-          <h2 className="font-semibold text-foreground">Téléphone et notifications SMS</h2>
+          <h2 className="font-semibold text-foreground">
+            Téléphone et notifications SMS
+          </h2>
           <p className="mt-1 text-sm leading-6 text-muted-foreground">
-            Votre numéro de compte peut recevoir les informations scolaires, indépendamment des contacts rattachés aux élèves. Le numéro doit être vérifié et chaque catégorie reste configurable.
+            Votre numéro de compte peut recevoir les informations scolaires,
+            indépendamment des contacts rattachés aux élèves. Le numéro doit
+            être vérifié et chaque catégorie reste configurable.
           </p>
         </div>
         <div className="space-y-1.5">
@@ -333,12 +355,18 @@ export function ProfileForm(props: Readonly<ProfileFormProps>) {
             }}
             className="mt-1 h-4 w-4 accent-primary"
           />
-          J'accepte de recevoir des SMS scolaires. Je peux retirer ce consentement à tout moment.
+          J'accepte de recevoir des SMS scolaires. Je peux retirer ce
+          consentement à tout moment.
         </label>
         <fieldset className="grid gap-2 sm:grid-cols-2">
-          <legend className="mb-2 text-sm font-medium">Catégories de notifications</legend>
+          <legend className="mb-2 text-sm font-medium">
+            Catégories de notifications
+          </legend>
           {SMS_NOTIFICATION_CATEGORIES.map((category) => (
-            <label key={category} className="flex items-center gap-2 text-sm text-muted-foreground">
+            <label
+              key={category}
+              className="flex items-center gap-2 text-sm text-muted-foreground"
+            >
               <input
                 type="checkbox"
                 checked={smsCategories.includes(category)}
@@ -403,8 +431,14 @@ export function ProfileForm(props: Readonly<ProfileFormProps>) {
             </Button>
           </div>
         )}
-        {smsError && <p role="alert" className="text-sm text-destructive">{smsError}</p>}
-        {smsMessage && <p role="status" className="text-sm text-primary">{smsMessage}</p>}
+        {smsError && (
+          <p role="alert" className="text-sm text-destructive">
+            {smsError}
+          </p>
+        )}
+        {smsMessage && (
+          <output className="block text-sm text-primary">{smsMessage}</output>
+        )}
         <Button
           type="button"
           onClick={saveSmsSettings}

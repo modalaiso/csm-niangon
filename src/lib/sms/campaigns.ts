@@ -18,6 +18,30 @@ export interface CreateSmsCampaignInput {
   queue: boolean;
 }
 
+function getInitialStatus(
+  queue: boolean,
+  hasRecipients: boolean,
+  messageTooLong: boolean,
+) {
+  if (!queue) return "DRAFT" as const;
+  if (!hasRecipients || messageTooLong) return "FAILED" as const;
+  return "WAITING" as const;
+}
+
+function getFailureDetails(
+  queue: boolean,
+  hasRecipients: boolean,
+  messageTooLong: boolean,
+  recipientCount: number,
+) {
+  if (!queue || (hasRecipients && !messageTooLong)) return {};
+
+  return {
+    failedCount: messageTooLong ? recipientCount : 0,
+    completedAt: new Date(),
+  };
+}
+
 export async function createStoredSmsCampaign(input: CreateSmsCampaignInput) {
   const existing = await prisma.smsCampaign.findUnique({
     where: { idempotencyKey: input.idempotencyKey },
@@ -39,13 +63,13 @@ export async function createStoredSmsCampaign(input: CreateSmsCampaignInput) {
   });
   const hasRecipients = resolution.recipients.length > 0;
   const messageTooLong = Array.from(input.content).length > 160;
-  const status = input.queue
-    ? hasRecipients
-      ? messageTooLong
-        ? "FAILED"
-        : "WAITING"
-      : "FAILED"
-    : "DRAFT";
+  const status = getInitialStatus(input.queue, hasRecipients, messageTooLong);
+  const failureDetails = getFailureDetails(
+    input.queue,
+    hasRecipients,
+    messageTooLong,
+    resolution.recipients.length,
+  );
 
   try {
     return await prisma.$transaction(async (transaction) => {
@@ -63,12 +87,7 @@ export async function createStoredSmsCampaign(input: CreateSmsCampaignInput) {
           selectedCount: resolution.selectedCount,
           uniqueCount: resolution.recipients.length,
           invalidCount: resolution.rejected.length,
-          ...(input.queue && (!hasRecipients || messageTooLong)
-            ? {
-                failedCount: messageTooLong ? resolution.recipients.length : 0,
-                completedAt: new Date(),
-              }
-            : {}),
+          ...failureDetails,
           recipients: {
             createMany: {
               data: [

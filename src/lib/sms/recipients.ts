@@ -38,6 +38,11 @@ export interface SmsRecipientResolution {
 
 type UserPhone = Pick<User, "id" | "telephone">;
 type ContactPhone = Pick<SmsParentContact, "id" | "originalPhone" | "userId">;
+type SmsPhoneSource = {
+  phone: string;
+  userId: string | null;
+  parentContactId: string | null;
+};
 
 function eligibleUserWhere(
   category: SmsNotificationCategory | null | undefined,
@@ -86,16 +91,14 @@ function eligibleContactWhere(
   };
 }
 
-async function findUserPhones(
-  where: Prisma.UserWhereInput,
-): Promise<UserPhone[]> {
+function findUserPhones(where: Prisma.UserWhereInput): Promise<UserPhone[]> {
   return prisma.user.findMany({
     where,
     select: { id: true, telephone: true },
   });
 }
 
-async function findContactPhones(
+function findContactPhones(
   where: Prisma.SmsParentContactWhereInput,
 ): Promise<ContactPhone[]> {
   return prisma.smsParentContact.findMany({
@@ -141,11 +144,7 @@ function addContactPhones(
 }
 
 async function addContactSources(
-  sources: Array<{
-    phone: string;
-    userId: string | null;
-    parentContactId: string | null;
-  }>,
+  sources: SmsPhoneSource[],
   contacts: ContactPhone[],
   category: SmsNotificationCategory | null,
 ) {
@@ -164,131 +163,167 @@ async function addContactSources(
   }
 }
 
+async function addAllParentRecipients(
+  sources: SmsPhoneSource[],
+  category: SmsNotificationCategory | null,
+) {
+  const contacts = await findContactPhones(eligibleContactWhere(category));
+  await addContactSources(sources, contacts, category);
+  const users = await findUserPhones({
+    ...eligibleUserWhere(category),
+    classe: { contains: "parent", mode: "insensitive" },
+  });
+  addUserPhones(sources, users);
+}
+
+async function addAllStudentRecipients(
+  sources: SmsPhoneSource[],
+  category: SmsNotificationCategory | null,
+) {
+  const students = await prisma.smsStudent.findMany({
+    select: { id: true },
+  });
+  const studentIds = students.map(({ id }) => id);
+  const contacts = await findContactPhones(
+    eligibleContactWhere(category, studentIds),
+  );
+  await addContactSources(sources, contacts, category);
+  const users = await findUserPhones({
+    ...eligibleUserWhere(category),
+    NOT: { classe: { contains: "parent", mode: "insensitive" } },
+  });
+  addUserPhones(sources, users);
+}
+
+async function addClassRecipients(
+  sources: SmsPhoneSource[],
+  input: SmsAudienceInput,
+  category: SmsNotificationCategory | null,
+) {
+  const classes = await prisma.schoolClass.findMany({
+    where: { id: { in: input.audienceIds } },
+    select: { id: true, name: true },
+  });
+  const classNames = classes.map(({ name }) => name);
+  const students = await prisma.smsStudent.findMany({
+    where: {
+      OR: [
+        { schoolClassId: { in: input.audienceIds } },
+        ...(classNames.length ? [{ className: { in: classNames } }] : []),
+      ],
+    },
+    select: { id: true, accountUserId: true },
+  });
+  const studentIds = students.map(({ id }) => id);
+  const contacts = await findContactPhones(
+    eligibleContactWhere(category, studentIds),
+  );
+  await addContactSources(sources, contacts, category);
+
+  const accounts = new Set(
+    students.flatMap((student) =>
+      student.accountUserId ? [student.accountUserId] : [],
+    ),
+  );
+  const users = await findUserPhones({
+    ...eligibleUserWhere(category),
+    OR: [
+      { schoolClassId: { in: input.audienceIds } },
+      ...(classNames.length ? [{ classe: { in: classNames } }] : []),
+      ...(accounts.size ? [{ id: { in: [...accounts] } }] : []),
+    ],
+  });
+  addUserPhones(sources, users);
+}
+
+async function addGroupRecipients(
+  sources: SmsPhoneSource[],
+  input: SmsAudienceInput,
+  category: SmsNotificationCategory | null,
+) {
+  const students = await prisma.smsStudent.findMany({
+    where: { id: { in: input.audienceIds } },
+    select: { id: true, accountUserId: true },
+  });
+  const studentIds = students.map(({ id }) => id);
+  const contacts = await findContactPhones(
+    eligibleContactWhere(category, studentIds),
+  );
+  await addContactSources(sources, contacts, category);
+  if (input.audienceType !== "GROUP") return;
+
+  const accounts = students.flatMap((student) =>
+    student.accountUserId ? [student.accountUserId] : [],
+  );
+  if (!accounts.length) return;
+  const users = await findUserPhones({
+    ...eligibleUserWhere(category),
+    id: { in: accounts },
+  });
+  addUserPhones(sources, users);
+}
+
+async function addTargetedRecipients(
+  sources: SmsPhoneSource[],
+  input: SmsAudienceInput,
+  category: SmsNotificationCategory | null,
+) {
+  const users = await findUserPhones({
+    ...eligibleUserWhere(category),
+    id: { in: input.audienceIds },
+  });
+  addUserPhones(sources, users);
+}
+
+async function addManualRecipients(
+  sources: SmsPhoneSource[],
+  input: SmsAudienceInput,
+  category: SmsNotificationCategory | null,
+) {
+  for (const phone of input.manualPhones ?? []) {
+    sources.push({ phone, userId: null, parentContactId: null });
+  }
+  const contacts = await findContactPhones({
+    ...eligibleContactWhere(category),
+    id: { in: input.audienceIds },
+  });
+  await addContactSources(sources, contacts, category);
+}
+
+async function collectAudienceSources(
+  input: SmsAudienceInput,
+  category: SmsNotificationCategory | null,
+): Promise<SmsPhoneSource[]> {
+  const sources: SmsPhoneSource[] = [];
+  switch (input.audienceType) {
+    case "ALL_PARENTS":
+      await addAllParentRecipients(sources, category);
+      break;
+    case "ALL_STUDENTS":
+      await addAllStudentRecipients(sources, category);
+      break;
+    case "CLASS":
+      await addClassRecipients(sources, input, category);
+      break;
+    case "GROUP":
+    case "STUDENT_PARENTS":
+      await addGroupRecipients(sources, input, category);
+      break;
+    case "TARGETED_USERS":
+      await addTargetedRecipients(sources, input, category);
+      break;
+    case "MANUAL":
+      await addManualRecipients(sources, input, category);
+      break;
+  }
+  return sources;
+}
+
 export async function resolveSmsRecipients(
   input: SmsAudienceInput,
 ): Promise<SmsRecipientResolution> {
-  const sources: Array<{
-    phone: string;
-    userId: string | null;
-    parentContactId: string | null;
-  }> = [];
   const category = input.category ?? null;
-  let studentIds: string[] | undefined;
-
-  if (input.audienceType === "ALL_PARENTS") {
-    await addContactSources(
-      sources,
-      await findContactPhones(eligibleContactWhere(category)),
-      category,
-    );
-    addUserPhones(
-      sources,
-      await findUserPhones({
-        ...eligibleUserWhere(category),
-        classe: { contains: "parent", mode: "insensitive" },
-      }),
-    );
-  } else if (input.audienceType === "ALL_STUDENTS") {
-    const students = await prisma.smsStudent.findMany({
-      select: { id: true, accountUserId: true },
-    });
-    studentIds = students.map(({ id }) => id);
-    await addContactSources(
-      sources,
-      await findContactPhones(eligibleContactWhere(category, studentIds)),
-      category,
-    );
-    addUserPhones(
-      sources,
-      await findUserPhones({
-        ...eligibleUserWhere(category),
-        NOT: { classe: { contains: "parent", mode: "insensitive" } },
-      }),
-    );
-  } else if (input.audienceType === "CLASS") {
-    const classes = await prisma.schoolClass.findMany({
-      where: { id: { in: input.audienceIds } },
-      select: { id: true, name: true },
-    });
-    const classNames = classes.map(({ name }) => name);
-    const students = await prisma.smsStudent.findMany({
-      where: {
-        OR: [
-          { schoolClassId: { in: input.audienceIds } },
-          ...(classNames.length ? [{ className: { in: classNames } }] : []),
-        ],
-      },
-      select: { id: true, accountUserId: true },
-    });
-    studentIds = students.map(({ id }) => id);
-    await addContactSources(
-      sources,
-      await findContactPhones(eligibleContactWhere(category, studentIds)),
-      category,
-    );
-
-    const accounts = [
-      ...new Set([
-        ...students.flatMap((student) =>
-          student.accountUserId ? [student.accountUserId] : [],
-        ),
-      ]),
-    ];
-    const users = await findUserPhones({
-      ...eligibleUserWhere(category),
-      OR: [
-        { schoolClassId: { in: input.audienceIds } },
-        ...(classNames.length ? [{ classe: { in: classNames } }] : []),
-        ...(accounts.length ? [{ id: { in: accounts } }] : []),
-      ],
-    });
-    addUserPhones(sources, users);
-  } else if (
-    input.audienceType === "GROUP" ||
-    input.audienceType === "STUDENT_PARENTS"
-  ) {
-    const students = await prisma.smsStudent.findMany({
-      where: { id: { in: input.audienceIds } },
-      select: { id: true, accountUserId: true },
-    });
-    studentIds = students.map(({ id }) => id);
-    await addContactSources(
-      sources,
-      await findContactPhones(eligibleContactWhere(category, studentIds)),
-      category,
-    );
-    if (input.audienceType === "GROUP") {
-      const accounts = students.flatMap((student) =>
-        student.accountUserId ? [student.accountUserId] : [],
-      );
-      if (accounts.length) {
-        addUserPhones(
-          sources,
-          await findUserPhones({
-            ...eligibleUserWhere(category),
-            id: { in: accounts },
-          }),
-        );
-      }
-    }
-  } else if (input.audienceType === "TARGETED_USERS") {
-    addUserPhones(
-      sources,
-      await findUserPhones({
-        ...eligibleUserWhere(category),
-        id: { in: input.audienceIds },
-      }),
-    );
-  } else if (input.audienceType === "MANUAL") {
-    for (const phone of input.manualPhones ?? []) {
-      sources.push({ phone, userId: null, parentContactId: null });
-    }
-    const contacts = await findContactPhones({
-      ...eligibleContactWhere(category),
-      id: { in: input.audienceIds },
-    });
-    await addContactSources(sources, contacts, category);
-  }
+  const sources = await collectAudienceSources(input, category);
 
   const byPhone = new Map<string, ResolvedSmsRecipient>();
   const rejected: RejectedSmsRecipient[] = [];

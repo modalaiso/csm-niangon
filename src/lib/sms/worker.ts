@@ -109,6 +109,83 @@ async function markInterruptedSendsUncertain(now: Date): Promise<number> {
   return stale.length;
 }
 
+async function userRecipientStillEligible(
+  userId: string,
+  normalizedPhone: string | null,
+  campaign: Pick<SmsCampaign, "automatedCategory">,
+): Promise<boolean> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      telephone: true,
+      telephoneVerifiedAt: true,
+      smsConsentAt: true,
+      smsEnabled: true,
+    },
+  });
+  const phone = user?.telephone
+    ? normalizeCotedIvoirePhone(user.telephone)
+    : null;
+  if (
+    !user?.smsEnabled ||
+    !user.smsConsentAt ||
+    !user.telephoneVerifiedAt ||
+    !phone?.valid ||
+    phone.normalizedPhone !== normalizedPhone
+  ) {
+    return false;
+  }
+
+  if (!campaign.automatedCategory) return true;
+  const preference = await prisma.smsUserPreference.findUnique({
+    where: {
+      userId_category: { userId, category: campaign.automatedCategory },
+    },
+    select: { enabled: true },
+  });
+  return Boolean(preference?.enabled);
+}
+
+async function contactRecipientStillEligible(
+  contactId: string,
+  normalizedPhone: string | null,
+  campaign: Pick<SmsCampaign, "automatedCategory">,
+): Promise<boolean> {
+  const contact = await prisma.smsParentContact.findUnique({
+    where: { id: contactId },
+    select: {
+      originalPhone: true,
+      verification: true,
+      consentAt: true,
+      smsEnabled: true,
+    },
+  });
+  const phone = contact
+    ? normalizeCotedIvoirePhone(contact.originalPhone)
+    : null;
+  if (
+    !contact?.smsEnabled ||
+    !contact.consentAt ||
+    contact.verification !== "VERIFIED" ||
+    !phone?.valid ||
+    phone.normalizedPhone !== normalizedPhone
+  ) {
+    return false;
+  }
+
+  if (!campaign.automatedCategory) return true;
+  const preference = await prisma.smsContactPreference.findUnique({
+    where: {
+      contactId_category: {
+        contactId,
+        category: campaign.automatedCategory,
+      },
+    },
+    select: { enabled: true },
+  });
+  return Boolean(preference?.enabled);
+}
+
 async function recipientStillEligible(
   recipient: {
     userId: string | null;
@@ -118,75 +195,19 @@ async function recipientStillEligible(
   campaign: Pick<SmsCampaign, "automatedCategory">,
 ): Promise<boolean> {
   if (recipient.userId) {
-    const user = await prisma.user.findUnique({
-      where: { id: recipient.userId },
-      select: {
-        telephone: true,
-        telephoneVerifiedAt: true,
-        smsConsentAt: true,
-        smsEnabled: true,
-      },
-    });
-    const phone = user?.telephone
-      ? normalizeCotedIvoirePhone(user.telephone)
-      : null;
-    if (
-      user?.smsEnabled &&
-      user.smsConsentAt &&
-      user.telephoneVerifiedAt &&
-      phone?.valid &&
-      phone.normalizedPhone === recipient.normalizedPhone
-    ) {
-      if (!campaign.automatedCategory) return true;
-      const preference = await prisma.smsUserPreference.findUnique({
-        where: {
-          userId_category: {
-            userId: recipient.userId,
-            category: campaign.automatedCategory,
-          },
-        },
-        select: { enabled: true },
-      });
-      return Boolean(preference?.enabled);
-    }
-    return false;
+    return userRecipientStillEligible(
+      recipient.userId,
+      recipient.normalizedPhone,
+      campaign,
+    );
   }
-
   if (recipient.parentContactId) {
-    const contact = await prisma.smsParentContact.findUnique({
-      where: { id: recipient.parentContactId },
-      select: {
-        originalPhone: true,
-        verification: true,
-        consentAt: true,
-        smsEnabled: true,
-      },
-    });
-    const phone = contact
-      ? normalizeCotedIvoirePhone(contact.originalPhone)
-      : null;
-    if (
-      contact?.smsEnabled &&
-      contact.consentAt &&
-      contact.verification === "VERIFIED" &&
-      phone?.valid &&
-      phone.normalizedPhone === recipient.normalizedPhone
-    ) {
-      if (!campaign.automatedCategory) return true;
-      const preference = await prisma.smsContactPreference.findUnique({
-        where: {
-          contactId_category: {
-            contactId: recipient.parentContactId,
-            category: campaign.automatedCategory,
-          },
-        },
-        select: { enabled: true },
-      });
-      return Boolean(preference?.enabled);
-    }
-    return false;
+    return contactRecipientStillEligible(
+      recipient.parentContactId,
+      recipient.normalizedPhone,
+      campaign,
+    );
   }
-
   return true;
 }
 
@@ -208,6 +229,18 @@ async function updateCampaignCounts(campaignId: string, now: Date) {
   const cancelled = total.get("CANCELLED") ?? 0;
   const complete = queued + sending === 0;
   const hasErrors = failed + uncertain + invalid + cancelled > 0;
+  let status: SmsCampaign["status"] = "RUNNING";
+  let completedAt: Date | null = null;
+  if (complete) {
+    completedAt = now;
+    if (!hasErrors) {
+      status = "COMPLETED";
+    } else if (sent > 0) {
+      status = "PARTIAL";
+    } else {
+      status = "FAILED";
+    }
+  }
 
   await prisma.smsCampaign.update({
     where: { id: campaignId },
@@ -217,12 +250,8 @@ async function updateCampaignCounts(campaignId: string, now: Date) {
       failedCount: failed,
       uncertainCount: uncertain,
       invalidCount: invalid,
-      ...(complete
-        ? {
-            status: hasErrors ? (sent ? "PARTIAL" : "FAILED") : "COMPLETED",
-            completedAt: now,
-          }
-        : { status: "RUNNING", completedAt: null }),
+      status,
+      completedAt,
     },
   });
 }
@@ -255,6 +284,65 @@ async function deferDailyLimit(
     return true;
   }
   return false;
+}
+
+async function recordSendFailure(
+  recipient: {
+    id: string;
+    campaignId: string;
+    attempts: number;
+  },
+  normalizedPhone: string,
+  error: unknown,
+) {
+  const apiError =
+    error instanceof OrangeApiError
+      ? error
+      : new OrangeApiError(
+          "Erreur inattendue pendant l'envoi; résultat à vérifier.",
+          null,
+          null,
+          true,
+        );
+  const retryable =
+    apiError.status === 429 ||
+    (apiError.status === null && !apiError.uncertain);
+  const shouldRetry = retryable && recipient.attempts < MAX_ATTEMPTS;
+  let status: "UNCERTAIN" | "QUEUED" | "FAILED";
+  if (apiError.uncertain) {
+    status = "UNCERTAIN";
+  } else if (shouldRetry) {
+    status = "QUEUED";
+  } else {
+    status = "FAILED";
+  }
+  const retryAt = new Date(
+    Date.now() + Math.min(60, 2 ** recipient.attempts) * 1000,
+  );
+  await prisma.$transaction([
+    prisma.smsCampaignRecipient.update({
+      where: { id: recipient.id },
+      data: {
+        status,
+        errorCode:
+          apiError.providerCode ?? `ORANGE_${apiError.status ?? "NETWORK"}`,
+        errorMessage: apiError.message,
+        nextAttemptAt: shouldRetry ? retryAt : null,
+      },
+    }),
+    prisma.smsSendLog.create({
+      data: {
+        campaignId: recipient.campaignId,
+        recipientId: recipient.id,
+        normalizedPhone,
+        status,
+        providerStatus: apiError.status?.toString(),
+        errorCode: apiError.providerCode,
+        errorMessage: apiError.message,
+        attempt: recipient.attempts,
+      },
+    }),
+  ]);
 }
 
 async function processRecipient(
@@ -355,51 +443,7 @@ async function processRecipient(
       }),
     ]);
   } catch (error) {
-    const apiError =
-      error instanceof OrangeApiError
-        ? error
-        : new OrangeApiError(
-            "Erreur inattendue pendant l'envoi; résultat à vérifier.",
-            null,
-            null,
-            true,
-          );
-    const retryable =
-      apiError.status === 429 ||
-      (apiError.status === null && !apiError.uncertain);
-    const shouldRetry = retryable && recipient.attempts < MAX_ATTEMPTS;
-    const status = apiError.uncertain
-      ? "UNCERTAIN"
-      : shouldRetry
-        ? "QUEUED"
-        : "FAILED";
-    const retryAt = new Date(
-      Date.now() + Math.min(60, 2 ** recipient.attempts) * 1000,
-    );
-    await prisma.$transaction([
-      prisma.smsCampaignRecipient.update({
-        where: { id: recipient.id },
-        data: {
-          status,
-          errorCode:
-            apiError.providerCode ?? `ORANGE_${apiError.status ?? "NETWORK"}`,
-          errorMessage: apiError.message,
-          nextAttemptAt: shouldRetry ? retryAt : null,
-        },
-      }),
-      prisma.smsSendLog.create({
-        data: {
-          campaignId: recipient.campaignId,
-          recipientId: recipient.id,
-          normalizedPhone: normalized.normalizedPhone,
-          status,
-          providerStatus: apiError.status?.toString(),
-          errorCode: apiError.providerCode,
-          errorMessage: apiError.message,
-          attempt: recipient.attempts,
-        },
-      }),
-    ]);
+    await recordSendFailure(recipient, normalized.normalizedPhone, error);
   }
 }
 
@@ -431,6 +475,85 @@ async function claimQueuedRecipients(
   return claimed;
 }
 
+type ClaimedRecipient = Awaited<
+  ReturnType<typeof claimQueuedRecipients>
+>[number];
+
+async function keepUniquePhonesInGroup(group: ClaimedRecipient[]) {
+  const phoneOwners = new Set<string>();
+  const uniqueGroup: ClaimedRecipient[] = [];
+  for (const recipient of group) {
+    if (
+      recipient.normalizedPhone &&
+      phoneOwners.has(recipient.normalizedPhone)
+    ) {
+      await prisma.smsCampaignRecipient.update({
+        where: { id: recipient.id },
+        data: {
+          status: "QUEUED",
+          nextAttemptAt: new Date(Date.now() + 1000),
+        },
+      });
+      continue;
+    }
+    if (recipient.normalizedPhone) {
+      phoneOwners.add(recipient.normalizedPhone);
+    }
+    uniqueGroup.push(recipient);
+  }
+  return uniqueGroup;
+}
+
+async function processRecipientBatches(
+  claimed: ClaimedRecipient[],
+  campaign: SmsCampaign,
+  initialLastSentAt: number,
+) {
+  let processed = 0;
+  let lastSentAt = initialLastSentAt;
+  for (let offset = 0; offset < claimed.length; offset += PARALLEL_SEND_LIMIT) {
+    if (lastSentAt) {
+      await wait(Math.max(0, 1000 - (Date.now() - lastSentAt)));
+    }
+    const group = claimed.slice(offset, offset + PARALLEL_SEND_LIMIT);
+    const uniqueGroup = await keepUniquePhonesInGroup(group);
+    lastSentAt = Date.now();
+    await Promise.all(
+      uniqueGroup.map((recipient) => processRecipient(recipient, campaign)),
+    );
+    processed += uniqueGroup.length;
+  }
+  return { processed, lastSentAt };
+}
+
+async function processCampaignBatch(
+  campaign: SmsCampaign,
+  remaining: number,
+  lastSentAt: number,
+) {
+  const claimed = await claimQueuedRecipients(
+    campaign.id,
+    new Date(),
+    remaining,
+  );
+  if (claimed.length === 0) {
+    await updateCampaignCounts(campaign.id, new Date());
+    return { claimedCount: 0, processed: 0, lastSentAt };
+  }
+
+  await prisma.smsCampaign.updateMany({
+    where: { id: campaign.id, status: "WAITING" },
+    data: { status: "RUNNING", startedAt: new Date() },
+  });
+  const batchResult = await processRecipientBatches(
+    claimed,
+    campaign,
+    lastSentAt,
+  );
+  await updateCampaignCounts(campaign.id, new Date());
+  return { claimedCount: claimed.length, ...batchResult };
+}
+
 export async function processSmsQueue(): Promise<{
   processed: number;
   interrupted: number;
@@ -455,59 +578,10 @@ export async function processSmsQueue(): Promise<{
     let lastSentAt = 0;
     for (const campaign of campaigns) {
       if (remaining <= 0) break;
-      const claimed = await claimQueuedRecipients(
-        campaign.id,
-        new Date(),
-        remaining,
-      );
-      if (claimed.length === 0) {
-        await updateCampaignCounts(campaign.id, new Date());
-        continue;
-      }
-
-      await prisma.smsCampaign.updateMany({
-        where: { id: campaign.id, status: "WAITING" },
-        data: { status: "RUNNING", startedAt: new Date() },
-      });
-
-      for (
-        let offset = 0;
-        offset < claimed.length;
-        offset += PARALLEL_SEND_LIMIT
-      ) {
-        if (lastSentAt) {
-          await wait(Math.max(0, 1000 - (Date.now() - lastSentAt)));
-        }
-        const group = claimed.slice(offset, offset + PARALLEL_SEND_LIMIT);
-        const phoneOwners = new Set<string>();
-        const uniqueGroup = [];
-        for (const recipient of group) {
-          if (
-            recipient.normalizedPhone &&
-            phoneOwners.has(recipient.normalizedPhone)
-          ) {
-            await prisma.smsCampaignRecipient.update({
-              where: { id: recipient.id },
-              data: {
-                status: "QUEUED",
-                nextAttemptAt: new Date(Date.now() + 1000),
-              },
-            });
-            continue;
-          }
-          if (recipient.normalizedPhone) {
-            phoneOwners.add(recipient.normalizedPhone);
-          }
-          uniqueGroup.push(recipient);
-        }
-        lastSentAt = Date.now();
-        await Promise.all(
-          uniqueGroup.map((recipient) => processRecipient(recipient, campaign)),
-        );
-        processed += uniqueGroup.length;
-        remaining -= group.length;
-      }
-      await updateCampaignCounts(campaign.id, new Date());
+      const batch = await processCampaignBatch(campaign, remaining, lastSentAt);
+      processed += batch.processed;
+      remaining -= batch.claimedCount;
+      lastSentAt = batch.lastSentAt;
     }
 
     return { processed, interrupted };

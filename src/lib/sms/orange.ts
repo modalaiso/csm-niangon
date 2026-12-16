@@ -98,10 +98,13 @@ async function requestAccessToken(forceRefresh = false): Promise<string> {
 
     let response: Response;
     try {
+      const credentials = Buffer.from(
+        [clientId, clientSecret].join(":"),
+      ).toString("base64");
       response = await fetch(TOKEN_URL, {
         method: "POST",
         headers: {
-          Authorization: `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString("base64")}`,
+          Authorization: `Basic ${credentials}`,
           "Content-Type": "application/x-www-form-urlencoded",
           Accept: "application/json",
         },
@@ -218,7 +221,8 @@ export async function sendOrangeSms(
       (typeof resourceUrl === "string" && resourceUrl) || location || "";
 
     return {
-      providerMessageId: idSource.split("/").filter(Boolean).at(-1) ?? null,
+      providerMessageId:
+        idSource.split("/").findLast((segment) => segment.length > 0) ?? null,
       acceptedAt: new Date(),
     };
   }
@@ -240,6 +244,14 @@ interface ContractBalance {
   country?: unknown;
   serviceContracts?: ContractBalance[];
   contracts?: ContractBalance[];
+}
+
+function getContractExpiry(contract: ContractBalance): Date | null {
+  const value = contract.expirationDate ?? contract.expires;
+  if (typeof value !== "string" && typeof value !== "number") return null;
+
+  const expiresAt = new Date(value);
+  return Number.isFinite(expiresAt.getTime()) ? expiresAt : null;
 }
 
 function collectContracts(body: unknown): ContractBalance[] {
@@ -287,15 +299,13 @@ export async function getOrangeSmsCredits(): Promise<OrangeCredits> {
     )
     .map((contract) => ({
       availableUnits: Number(contract.availableUnits),
-      expiresAt: new Date(
-        String(contract.expirationDate ?? contract.expires ?? ""),
-      ),
+      expiresAt: getContractExpiry(contract),
     }))
     .filter(
-      (contract) =>
+      (contract): contract is { availableUnits: number; expiresAt: Date } =>
         Number.isFinite(contract.availableUnits) &&
         contract.availableUnits >= 0 &&
-        Number.isFinite(contract.expiresAt.getTime()) &&
+        contract.expiresAt instanceof Date &&
         contract.expiresAt > now,
     );
 

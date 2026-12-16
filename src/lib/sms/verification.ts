@@ -35,6 +35,85 @@ async function ensureResendDelay(target: {
   }
 }
 
+async function findActiveChallenge(input: {
+  code: string;
+  userId?: string;
+  contactId?: string;
+}) {
+  const owner = input.userId
+    ? { userId: input.userId }
+    : { contactId: input.contactId };
+  return prisma.smsPhoneChallenge.findFirst({
+    where: {
+      ...owner,
+      verifiedAt: null,
+      expiresAt: { gt: new Date() },
+      attempts: { lt: MAX_ATTEMPTS },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+async function getChallengePhoneOwner(
+  userId: string | null,
+  contactId: string | null,
+) {
+  if (userId) {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { telephone: true, smsConsentAt: true },
+    });
+    if (!user) return null;
+    return {
+      currentPhone: user.telephone,
+      hasSmsConsent: user.smsConsentAt !== null,
+    };
+  }
+  if (!contactId) return null;
+
+  const contact = await prisma.smsParentContact.findUnique({
+    where: { id: contactId },
+    select: { originalPhone: true },
+  });
+  if (!contact) return null;
+  return { currentPhone: contact.originalPhone, hasSmsConsent: false };
+}
+
+async function markChallengeVerified(
+  challenge: {
+    id: string;
+    userId: string | null;
+    contactId: string | null;
+  },
+  hasSmsConsent: boolean,
+) {
+  await prisma.$transaction(async (transaction) => {
+    await transaction.smsPhoneChallenge.update({
+      where: { id: challenge.id },
+      data: { verifiedAt: new Date() },
+    });
+    if (challenge.userId) {
+      await transaction.user.update({
+        where: { id: challenge.userId },
+        data: {
+          telephoneVerifiedAt: new Date(),
+          smsEnabled: hasSmsConsent,
+        },
+      });
+      return;
+    }
+    if (challenge.contactId) {
+      await transaction.smsParentContact.update({
+        where: { id: challenge.contactId },
+        data: {
+          verification: "VERIFIED",
+          verifiedAt: new Date(),
+        },
+      });
+    }
+  });
+}
+
 export async function sendSmsVerificationCode(target: {
   userId?: string;
   contactId?: string;
@@ -82,38 +161,15 @@ export async function verifySmsPhoneChallenge(input: {
   if (Boolean(input.userId) === Boolean(input.contactId)) return false;
   if (!/^\d{6}$/.test(input.code)) return false;
 
-  const challenge = await prisma.smsPhoneChallenge.findFirst({
-    where: {
-      ...(input.userId
-        ? { userId: input.userId }
-        : { contactId: input.contactId }),
-      verifiedAt: null,
-      expiresAt: { gt: new Date() },
-      attempts: { lt: MAX_ATTEMPTS },
-    },
-    orderBy: { createdAt: "desc" },
-  });
+  const challenge = await findActiveChallenge(input);
   if (!challenge) return false;
 
-  const phoneOwner = challenge.userId
-    ? await prisma.user.findUnique({
-        where: { id: challenge.userId },
-        select: { telephone: true, smsConsentAt: true },
-      })
-    : await prisma.smsParentContact.findUnique({
-        where: { id: challenge.contactId ?? "" },
-        select: { originalPhone: true },
-      });
-  const isUser = Boolean(challenge.userId);
-  const currentPhone = phoneOwner
-    ? isUser && "telephone" in phoneOwner
-      ? phoneOwner.telephone
-      : "originalPhone" in phoneOwner
-        ? phoneOwner.originalPhone
-        : null
-    : null;
-  const normalizedCurrentPhone = currentPhone
-    ? normalizeCotedIvoirePhone(currentPhone)
+  const phoneOwner = await getChallengePhoneOwner(
+    challenge.userId,
+    challenge.contactId,
+  );
+  const normalizedCurrentPhone = phoneOwner?.currentPhone
+    ? normalizeCotedIvoirePhone(phoneOwner.currentPhone)
     : null;
   if (
     !normalizedCurrentPhone?.valid ||
@@ -135,31 +191,6 @@ export async function verifySmsPhoneChallenge(input: {
     return false;
   }
 
-  await prisma.$transaction(async (transaction) => {
-    await transaction.smsPhoneChallenge.update({
-      where: { id: challenge.id },
-      data: { verifiedAt: new Date() },
-    });
-    if (challenge.userId) {
-      await transaction.user.update({
-        where: { id: challenge.userId },
-        data: {
-          telephoneVerifiedAt: new Date(),
-          smsEnabled:
-            phoneOwner && "smsConsentAt" in phoneOwner
-              ? phoneOwner.smsConsentAt !== null
-              : false,
-        },
-      });
-    } else if (challenge.contactId) {
-      await transaction.smsParentContact.update({
-        where: { id: challenge.contactId },
-        data: {
-          verification: "VERIFIED",
-          verifiedAt: new Date(),
-        },
-      });
-    }
-  });
+  await markChallengeVerified(challenge, phoneOwner?.hasSmsConsent ?? false);
   return true;
 }

@@ -87,6 +87,32 @@ async function checkPasswordCompromise(password: string): Promise<boolean> {
   }
 }
 
+async function findSignupConflict(email: string, username: string) {
+  const existingUser = await prisma.user.findFirst({
+    where: { OR: [{ email }, { username }] },
+  });
+  if (!existingUser) return null;
+  if (existingUser.email === email) return "Cet email est déjà utilisé";
+  if (existingUser.username === username) {
+    return "Ce nom d'utilisateur est déjà pris";
+  }
+  return null;
+}
+
+function getSignupPhoneError(
+  telephone: string,
+  consentSms: boolean | undefined,
+  phoneIsValid: boolean,
+) {
+  if (consentSms && !telephone) {
+    return "Un numéro de téléphone est requis pour recevoir des SMS.";
+  }
+  if (!phoneIsValid) {
+    return "Veuillez saisir un numéro ivoirien valide au format +225.";
+  }
+  return null;
+}
+
 export async function signup(input: z.infer<typeof signupSchema>) {
   const parsed = signupSchema.safeParse(input);
   if (!parsed.success) return { error: "Données d'inscription invalides" };
@@ -95,33 +121,21 @@ export async function signup(input: z.infer<typeof signupSchema>) {
   const normalizedTelephone = telephone
     ? normalizeCotedIvoirePhone(telephone)
     : null;
-  if (formData.consentSms && !telephone) {
-    return {
-      error: "Un numéro de téléphone est requis pour recevoir des SMS.",
-    };
-  }
-  if (normalizedTelephone && !normalizedTelephone.valid) {
-    return {
-      error: "Veuillez saisir un numéro ivoirien valide au format +225.",
-    };
-  }
+  const phoneError = getSignupPhoneError(
+    telephone,
+    formData.consentSms,
+    normalizedTelephone?.valid ?? true,
+  );
+  if (phoneError) return { error: phoneError };
 
   const supabase = await createClient();
 
-  // 0. Check if user already exists in Prisma
-  const existingUser = await prisma.user.findFirst({
-    where: {
-      OR: [{ email: formData.email }, { username: formData.username }],
-    },
-  });
-
-  if (existingUser) {
-    if (existingUser.email === formData.email) {
-      return { error: "Cet email est déjà utilisé" };
-    }
-    if (existingUser.username === formData.username) {
-      return { error: "Ce nom d'utilisateur est déjà pris" };
-    }
+  const signupConflict = await findSignupConflict(
+    formData.email,
+    formData.username,
+  );
+  if (signupConflict) {
+    return { error: signupConflict };
   }
 
   // Check for compromised password

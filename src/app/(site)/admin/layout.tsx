@@ -1,4 +1,4 @@
-import { AdminTopbar } from "@/components/admin/admin-topbar";
+import { AdminShell } from "@/components/admin/admin-shell";
 import { requireDashboardAccess } from "@/lib/auth/admin-guard";
 
 export const metadata = {
@@ -10,12 +10,5 @@ export default async function AdminLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   const user = await requireDashboardAccess();
 
-  return (
-    <div className="admin-shell min-h-screen bg-background">
-      <AdminTopbar user={user} />
-      <main className="min-w-0 overflow-x-hidden px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-        <div className="mx-auto w-full max-w-[1600px]">{children}</div>
-      </main>
-    </div>
-  );
+  return <AdminShell user={user}>{children}</AdminShell>;
 }

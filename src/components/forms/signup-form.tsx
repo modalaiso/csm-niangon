@@ -209,7 +209,8 @@ export function SignupForm(_props: Readonly<SignupFormProps>) {
           />
           <span>
             J'accepte de recevoir par SMS les informations scolaires choisies.
-            Mon numéro devra être vérifié et je pourrai modifier mes préférences dans mon profil.
+            Mon numéro devra être vérifié et je pourrai modifier mes préférences
+            dans mon profil.
           </span>
         </label>
 
