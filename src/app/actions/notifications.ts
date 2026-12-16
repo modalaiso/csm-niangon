@@ -134,7 +134,7 @@ export async function removePushSubscription(
 }
 
 type GetNotificationsResult =
-  | { notifications: NotificationItem[] }
+  | { userId: string; notifications: NotificationItem[] }
   | { error: "auth_required" };
 
 /** Notifications de l'utilisateur courant : personnelles + diffusées à tous */
@@ -158,6 +158,7 @@ export async function getMyNotifications(
     });
 
     return {
+      userId,
       notifications: notifications.map((n) => ({
         id: n.id,
         type: n.type,
@@ -171,7 +172,7 @@ export async function getMyNotifications(
     };
   } catch (error) {
     console.error("Erreur lors du chargement des notifications:", error);
-    return { notifications: [] };
+    return { userId, notifications: [] };
   }
 }
 

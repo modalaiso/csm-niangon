@@ -8,17 +8,20 @@ import {
   ThumbsUp,
 } from "lucide-react";
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useCallback, useState, useTransition } from "react";
 import {
+  getMyNotifications,
   markAllNotificationsRead,
   markNotificationRead,
   type NotificationItem,
 } from "@/app/actions/notifications";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { useNotificationRealtime } from "@/hooks/use-notification-realtime";
 import { cn } from "@/lib/utils";
 
 interface NotificationsPageClientProps {
+  userId: string;
   initialNotifications: NotificationItem[];
 }
 
@@ -49,6 +52,23 @@ export function NotificationsPageClient(
   const [isPending, startTransition] = useTransition();
 
   const unreadCount = notifications.filter((n) => !n.isRead).length;
+
+  const refreshNotifications = useCallback(() => {
+    getMyNotifications(50)
+      .then((result) => {
+        if ("notifications" in result) {
+          setNotifications(result.notifications);
+        }
+      })
+      .catch((error) => {
+        console.error(
+          "Erreur lors du rafraîchissement des notifications:",
+          error,
+        );
+      });
+  }, []);
+
+  useNotificationRealtime(props.userId, "page", refreshNotifications);
 
   const handleClick = (item: NotificationItem) => {
     if (item.isRead) return;

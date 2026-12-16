@@ -325,7 +325,7 @@ export function HeroCarousel(props: Readonly<HeroCarouselProps>) {
           </h1>
           <p
             className={`mt-3 line-clamp-3 text-sm transition-colors duration-500 sm:text-base md:text-sm ${
-              isDarkImage ? "text-white/90" : "text-gray-800"
+              isDarkImage ? "text-white" : "text-gray-950"
             }`}
           >
             {current.summary}

@@ -19,11 +19,9 @@ export const metadata: Metadata = {
     "La plateforme média officielle du CSM Niangon. Découvrez les actualités et informations du CSM Niangon.",
 };
 
-import { getActiveAnnouncements } from "@/app/actions/announcements";
 import { getInfoBarItems } from "@/app/actions/infobar";
 import { AnalyticsGate } from "@/components/analytics/analytics-gate";
 import { PostHogUserIdentity } from "@/components/analytics/posthog-user-identity";
-import { AnnouncementPopup } from "@/components/announcements/announcement-popup";
 import { CookieConsentBanner } from "@/components/cookies/cookie-consent-banner";
 import { SiteFooter } from "@/components/footer/site-footer";
 import { InfoBar } from "@/components/info-bar/info-bar";
@@ -69,10 +67,7 @@ export default async function RootLayout({
     }
   }
 
-  const [infoBarItems, announcements] = await Promise.all([
-    getInfoBarItems(),
-    getActiveAnnouncements(),
-  ]);
+  const infoBarItems = await getInfoBarItems();
 
   return (
     <html lang="fr" suppressHydrationWarning>
@@ -110,7 +105,6 @@ export default async function RootLayout({
         {children}
         <SiteFooter userRole={userRole} />
         <BottomNav userRole={userRole} />
-        <AnnouncementPopup announcements={announcements} />
         <CookieConsentBanner />
       </body>
     </html>

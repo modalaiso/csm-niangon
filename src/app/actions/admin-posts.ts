@@ -10,8 +10,20 @@ import {
   captureServerException,
 } from "@/lib/posthog-server";
 import { prisma } from "@/lib/prisma";
+import { queueSmsForPublishedPost } from "@/lib/sms/campaigns";
 
 const MAX_IMAGES = 15;
+
+async function queuePublishedPostSms(postId: string, actorId: string) {
+  try {
+    await queueSmsForPublishedPost(postId, actorId);
+  } catch (error) {
+    console.error(
+      "Erreur lors de la mise en file SMS de la publication:",
+      error,
+    );
+  }
+}
 
 function slugify(title: string): string {
   return title
@@ -120,6 +132,7 @@ export async function createPost(
         title,
         authorId: userId,
       });
+      await queuePublishedPostSms(post.id, userId);
     }
     revalidatePath("/admin/posts");
 
@@ -338,7 +351,12 @@ export async function updatePostStatus(
   try {
     const existing = await prisma.post.findUnique({
       where: { id: postId },
-      select: { status: true, publishedAt: true },
+      select: {
+        status: true,
+        publishedAt: true,
+        type: true,
+        title: true,
+      },
     });
     if (!existing) return { error: "not_found" };
 
@@ -352,6 +370,16 @@ export async function updatePostStatus(
             : existing.publishedAt,
       },
     });
+
+    if (existing.status !== "PUBLISHED" && status === "PUBLISHED") {
+      await notifyNewPost({
+        id: postId,
+        type: existing.type,
+        title: existing.title,
+        authorId: auth.user.id,
+      });
+      await queuePublishedPostSms(postId, auth.user.id);
+    }
 
     await prisma.auditLog.create({
       data: {
@@ -388,6 +416,13 @@ export async function bulkUpdatePostStatus(
   if (postIds.length === 0) return { success: true, updated: 0 };
 
   try {
+    const newlyPublishedPosts =
+      status === "PUBLISHED"
+        ? await prisma.post.findMany({
+            where: { id: { in: postIds }, status: { not: "PUBLISHED" } },
+            select: { id: true },
+          })
+        : [];
     const result = await prisma.post.updateMany({
       where: { id: { in: postIds } },
       data: {
@@ -395,6 +430,10 @@ export async function bulkUpdatePostStatus(
         ...(status === "PUBLISHED" ? { publishedAt: new Date() } : {}),
       },
     });
+
+    for (const post of newlyPublishedPosts) {
+      await queuePublishedPostSms(post.id, auth.user.id);
+    }
 
     await prisma.auditLog.create({
       data: {
@@ -590,6 +629,7 @@ export async function updatePost(
         title,
         authorId: auth.user.id,
       });
+      await queuePublishedPostSms(postId, auth.user.id);
     }
 
     await prisma.auditLog.create({
